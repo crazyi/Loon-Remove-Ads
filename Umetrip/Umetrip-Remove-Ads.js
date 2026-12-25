@@ -19,7 +19,9 @@ if (
   body.indexOf("\u5f00\u5c4f\u9875") !== -1 &&
   (body.indexOf("ADVERT") !== -1 || body.indexOf("advert_") !== -1)
 ) {
-  $done({ status: 200, body: "" });
+  // 真机引擎会忽略空字符串 body（只标记伪响应而不替换 body），
+  // 因此返回最小合法 protobuf：顶层 field 7（payload）长度 0，字节 3A 00。
+  $done({ status: 200, body: "\u003a\u0000" });
 } else {
   $done({});
 }
