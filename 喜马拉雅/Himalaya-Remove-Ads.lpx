@@ -1,0 +1,87 @@
+#!name = Himalaya Remove Ads (Local v3)
+#!desc = Remove Ximalaya ads: TME/GDT splash (valid 184B empty proto + GDT domain blocks), feed ads, VIP promo slot, trial popup; full mobile-alt/m-alt host coverage
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/%E5%96%9C%E9%A9%AC%E6%8B%89%E9%9B%85/Himalaya.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(998)
+#!date = 2026-12-24
+#!tag = 去广告,喜马拉雅
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+# 广点通（TME 开屏广告素材/点击/上报）：16KB 广告响应（capture 286 id 1182）内素材 URL 为 pgdt.gtimg.cn，点击/上报为 *.gdt.qq.com、*.gdtimg.com
+DOMAIN,pgdt.gtimg.cn,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN-SUFFIX,gdtimg.com,REJECT
+# 腾讯音乐广告 SDK（tmeadkg = ad kg）：广告曝光/行为上报（fire-and-forget，404 即可）
+#   maproxy/getPbCompressAd 已移入 [Rewrite] ⓪：REJECT=404 只代表「刷新失败」，
+#   SDK 会回退磁盘缓存（实测杀进程重开仍出开屏），改用空 proto mock 让它当场看到「0 广告」
+URL-REGEX,^https://tmeadkg\.y\.qq\.com/mareportbatch/,REJECT
+# 广告下发域名（实测 2026-12-24 已无流量，保留作兜底）
+DOMAIN,adse.ximalaya.com,REJECT
+DOMAIN,adsehera.ximalaya.com,REJECT
+DOMAIN,adse.wsa.ximalaya.com,REJECT
+DOMAIN,adbehavior.ximalaya.com,REJECT
+DOMAIN,adbehavior.wsa.ximalaya.com,REJECT
+
+[Rewrite]
+# ⓪ TME 广告取件：mock 为「真实空广告响应」结构（capture 286 id 631，184B proto：field1=0, field5=服务器时间,
+#    field7=128B token, field9=999999999, field10=0, field11=32B trace, field13=1；无 field3 广告段）。
+#    v2 的 4 字节 08003a00 缺少 field5/7/9/10/11/13，被 SDK 判为非法响应 → 回退本地缓存的广点通开屏素材，
+#    这是「开屏仍在」的根因；同时把 content-type 改回 application/proto。
+response if ${enabled} == true && ${url} ~= /^https:\/\/tmeadkg\.y\.qq\.com\/maproxy\//i then response.body.mock("text", "CAAo/drqwqo0OoABYVh0MHZ5UHhIVlhsQ3JmNnRIcFVwL2NERmNSeUF4MStEUk5kSEZrOXIvQmw3T2hyRFkvZ2UrdVRLQkt2MEJ6bUJVaGE3VVpvNmhxVFRZbWtIUFlpMVJjT05pTTV5QVZ6bzNyV0RsQmJVb0Z5RTYzQmZyclBHVk84MVpuVG8vU0dI/5Pr3ANQAFogODJlZjVjNDcwMDAwMDAxMDFlMjk3MGU1NmIyZDI1OGNoAQ==", 200, true)
+response if ${enabled} == true && ${url} ~= /^https:\/\/tmeadkg\.y\.qq\.com\/maproxy\//i then response.header.set("content-type", "application/proto")
+
+# ① 首页信息流：整块丢弃含广告卡 / 会员推广卡的模块
+#    过滤对象（实测 bizType）：
+#      IndexFeedAd      = 「双列流广告卡」「新首页大图广告」  ← 广告卡（heData 与 body 两处）
+#      SceneListenCard  = 「场景听 / 19天白金升级时长加倍！」 ← 会员推广卡
+#    另按 extraInfo.ad=="true" 兜底
+#    修复点1：新增 mobile-alt.ximalaya.com（信息流已迁移至此）
+#    修复点2：v\d -> v\d+（版本号可能超过 1 位）
+#    修复点3：上游只过滤 SceneListenCard，漏掉了真正的广告卡 IndexFeedAd
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/discovery-feed\/v\d+\/mix\//i then response.json.jq("(.heData |= map(select([.item.list[]? | select(.bizType == \"IndexFeedAd\" or .bizType == \"SceneListenCard\")] | length == 0))) | (.body |= map(select(.item.bizType != \"IndexFeedAd\" and .item.bizType != \"SceneListenCard\" and (.item.extraInfo.ad // \"false\") != \"true\")))")
+
+# ② 广告位开关：置 isAdShow=false（开屏/广告位总开关）
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/mobile-resource-position\/resource\/advertising\//i then response.json.replace("data.isAdShow", false)
+
+# ③ 商业弹窗广告信息
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/firework-portal\/v\d+\/biz-popup\/getPopupInfo/i then reject_dict(200)
+
+# ④ 首页 VIP 续费资源位：实测响应 data.body[0] = {"elementType":"adCard","title":"广告坑位"} → 置空 body
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/discovery-feed\/sceneCard\/v\d+\/queryHomePageVipRenewalResource/i then response.json.jq(".data.body = []")
+
+# ⑤ 皮肤试用结束弹窗：实测 data.popupConfig = {mainTitle:"火旺皮肤试用已结束", subTitle:"收藏限量皮肤，解锁沉浸收听", buttonText:"永久收藏装扮", jumpUrl:…}
+#    只置空 popupConfig，保留 trialGranted / trialAlbumIds 等状态字段，不影响正常试用逻辑
+response if ${enabled} == true && ${url} ~= /^https:\/\/(m-alt|m|mwsa)\.ximalaya\.com\/mobile-user-grade\/decoratorV2\/trial\/check/i then response.json.jq(".data.popupConfig = null")
+
+# 以下为上游原规则，全部补齐 mobile-alt / m-alt 主机并放宽版本号为 v\d+
+request if ${enabled} == true && ${url} ~= /^https:\/\/(search|searchwsa)\.ximalaya\.com\/hub\/(guideWord|hotWord)V\d+\//i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/discovery-feed\/v\d+\/scene\/listen\/refresh\?/i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(m-alt|m|mwsa)\.ximalaya\.com\/x-web-activity\/signIn\/getHomePageSignInInfo\//i then reject_dict(200)
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/discovery-category\/customCategories\//i then response.json.jq(".categoryList |= map(.itemList |= map(select(.title | test(\"直播|123狂欢节|SVIP\"; \"i\") | not))) | .customCategoryList |= map(select(.title | test(\"直播|123狂欢节|SVIP\"; \"i\") | not)))")
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/football-portal\/diff2\/batch\?/i then response.json.delete(["json.ad", "json.toc"])
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/nexus-web\/v\d+\/tabs\/customTabs\?/i then response.json.jq(".data.feedTabs |= map(select(.name != \"大赛\"))")
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/subscribe\/v\d+\/subscribe\/tagAlbumList$/i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/track-feed\/v\d+\/chase\/recommend\//i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/social-web\/follow-stream\/category\/\d+$/i then reject_dict(200)
+response if ${enabled} == true && ${url} ~= /^https:\/\/(m-alt|m|mwsa)\.ximalaya\.com\/community\/square\/v\d+\/stream\?/i then response.body.mock("json", "{\"data\":{\"cards\":[{\"content\":{},\"type\":\"RECOMMENDS\"}]},\"ret\":0}", 200)
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/mobile-playpage\/playpage\/tabs\/v2\//i then response.json.delete(["data.playpage.resourceMap.defaultResource", "data.playpage.resourceMap.playPageTip"])
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/mobile-playpage\/playpage\/recommendContentV\d+\//i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/mobile-playpage\/playpage\/recommend\/resource\/allocation\//i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/firework-portal\/v\d+\/sync\?/i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/business-sale-promotion-guide-mobile-web\/popup\//i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/app-skin-service\/skin\/setting\/info\//i then reject_dict(200)
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/mobile-user\/v\d+\/homePage\//i then response.json.delete("data.freeListenV2")
+request if ${enabled} == true && ${url} ~= /^https:\/\/(live|livewsa)\.ximalaya\.com\/lamia\/v1\/subscribe\/status$/i then reject_dict(200)
+response if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/mobile-user\/v\d+\/homePage\//i then response.json.jq(".data.serviceModule.entrances |= map(select(.name == \"全部服务\"))")
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/subscribe\/v\d+\/subscribe\/recommend\?/i then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/(mobile-alt|mobile|mobilehera|mobwsa)\.ximalaya\.com\/mobile-user\/v\d+\/purchased\/recommend\//i then reject_dict(200)
+
+[Mitm]
+# 修复点4：新增 mobile-alt（信息流/我的页/续费资源位已迁移至此）、m-alt（试用/装扮接口）、live/livewsa（上游漏写导致 subscribe/status 规则恒不触发）
+# 修复点5：新增 tmeadkg.y.qq.com（⓪ 的 mock 改写需要解密响应体；抓包的临时 * 曾掩盖此缺失）
+hostname = gslbali.ximalaya.com, search.ximalaya.com, searchwsa.ximalaya.com, mobile.ximalaya.com, mobile-alt.ximalaya.com, mobilehera.ximalaya.com, mobwsa.ximalaya.com, m.ximalaya.com, m-alt.ximalaya.com, mwsa.ximalaya.com, live.ximalaya.com, livewsa.ximalaya.com, tmeadkg.y.qq.com
