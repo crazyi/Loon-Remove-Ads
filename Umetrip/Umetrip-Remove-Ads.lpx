@@ -1,5 +1,5 @@
 #!name = 航旅纵横去广告
-#!desc = 去除航旅纵横开屏广告与首页顶部广告，保留航班动态/值机/购票等核心功能
+#!desc = 去除航旅纵横开屏广告、首页顶部横幅与底部「回归好礼」浮层广告
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Umetrip/Umetrip.png
@@ -12,12 +12,14 @@
 enabled = switch,true,type=boolean,tag=启用
 
 [Rule]
-# 开屏与首页顶部广告素材统一位于 /fs/advert/，按路径精确拒绝，避免误伤 oss 上的航班/机场/酒店图片
+# 广告素材位于 oss.umetrip.com/fs/advert/，按路径精确拒绝，不误伤航班/机场/酒店图片
 URL-REGEX,^https?://oss\.umetrip\.com/fs/advert/,REJECT
 
 [Script]
-# 开屏广告配置由 sns.umetrip.com 下发：命中「开屏页」+ ADVERT 时返回空 protobuf，跳过开屏
+# 开屏广告配置由 sns.umetrip.com 下发：命中「开屏页」+ ADVERT 时返回 3 字节 protobuf，跳过开屏
 response if ${enabled} == true && ${url} ~= /^https?:\/\/sns\.umetrip\.com\/gateway\/api\/umetrip\/native/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Umetrip/Umetrip-Remove-Ads.js?v=4") with requires_body=true, timeout=10, tag="去除开屏广告"
+# 首页广告卡片由 umehome.umetrip.com 下发：把 3 张广告卡的 repeated field 5 tag 改为未知字段 15（等长）
+response if ${enabled} == true && ${url} ~= /^https?:\/\/umehome\.umetrip\.com\/gateway\/api\/umetrip\/native/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Umetrip/Umetrip-Home-Ads.js?v=1") with requires_body=true, timeout=10, tag="去除首页广告"
 
 [Mitm]
-hostname = oss.umetrip.com,sns.umetrip.com
+hostname = oss.umetrip.com,sns.umetrip.com,umehome.umetrip.com
