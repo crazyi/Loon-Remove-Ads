@@ -2,7 +2,7 @@
 #!desc = Remove Ximalaya ads: TME/GDT splash (valid 184B empty proto + GDT domain blocks), feed ads, VIP promo slot, trial popup; full mobile-alt/m-alt host coverage
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
-#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/%E5%96%9C%E9%A9%AC%E6%8B%89%E9%9B%85/Himalaya.png
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Himalaya/Himalaya.png
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(998)
 #!date = 2026-12-24

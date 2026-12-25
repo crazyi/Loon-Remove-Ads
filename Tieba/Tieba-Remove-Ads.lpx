@@ -2,7 +2,7 @@
 #!desc = 去除贴吧吧内帖子列表（frs/threadlist）里的信息流广告：剥离响应 protobuf 中的纯广告块 field 3
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
-#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/%E7%99%BE%E5%BA%A6%E8%B4%B4%E5%90%A7/Tieba.png
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/Tieba.png
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(978)
 #!date = 2026-12-25
@@ -13,7 +13,7 @@ enabled = switch,true,type=boolean,tag=启用
 
 [Script]
 # 脚本托管在本仓库：tieba-threadlist-ads.js（远程 URL，需联网首次拉取）
-response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/frs\/threadlist(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/%E7%99%BE%E5%BA%A6%E8%B4%B4%E5%90%A7/tieba-threadlist-ads.js") with requires_body=true, timeout=20, tag="贴吧信息流去广告"
+response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/frs\/threadlist(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-threadlist-ads.js") with requires_body=true, timeout=20, tag="贴吧信息流去广告"
 
 [Mitm]
 # 旧插件「百度贴吧去广告」已 MITM tiebac.baidu.com；本插件自包含声明，便于单独启用
