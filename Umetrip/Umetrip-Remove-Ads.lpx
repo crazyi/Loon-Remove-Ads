@@ -17,7 +17,7 @@ URL-REGEX,^https?://oss\.umetrip\.com/fs/advert/,REJECT
 
 [Script]
 # 开屏广告配置由 sns.umetrip.com 下发：命中「开屏页」+ ADVERT 时返回空 protobuf，跳过开屏
-response if ${enabled} == true && ${url} ~= /^https?:\/\/sns\.umetrip\.com\/gateway\/api\/umetrip\/native/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Umetrip/Umetrip-Remove-Ads.js") with requires_body=true, timeout=10, tag="去除开屏广告"
+response if ${enabled} == true && ${url} ~= /^https?:\/\/sns\.umetrip\.com\/gateway\/api\/umetrip\/native/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Umetrip/Umetrip-Remove-Ads.js?v=3") with requires_body=true, timeout=10, tag="去除开屏广告"
 
 [Mitm]
 hostname = oss.umetrip.com,sns.umetrip.com
