@@ -1,0 +1,24 @@
+#!name = 航旅纵横去广告
+#!desc = 去除航旅纵横开屏广告与首页顶部广告，保留航班动态/值机/购票等核心功能
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Umetrip/Umetrip.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-25
+#!tag = 去广告,航旅纵横
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+# 开屏与首页顶部广告素材统一位于 /fs/advert/，按路径精确拒绝，避免误伤 oss 上的航班/机场/酒店图片
+URL-REGEX,^https?://oss\.umetrip\.com/fs/advert/,REJECT
+
+[Script]
+# 开屏广告配置由 sns.umetrip.com 下发：命中「开屏页」+ ADVERT 时返回空 protobuf，跳过开屏
+response if ${enabled} == true && ${url} ~= /^https?:\/\/sns\.umetrip\.com\/gateway\/api\/umetrip\/native/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Umetrip/Umetrip-Remove-Ads.js") with requires_body=true, timeout=10, tag="去除开屏广告"
+
+[Mitm]
+hostname = oss.umetrip.com
+hostname = sns.umetrip.com
