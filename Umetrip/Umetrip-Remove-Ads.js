@@ -4,10 +4,18 @@
 //       "webCardUrl":"https://oss.umetrip.com/fs/advert/polite/..."，整包为纯开屏广告配置。
 // 处理：仅当确认为纯开屏广告响应时返回空 protobuf（status 200，空 body），App 直接跳过开屏；
 //       其余响应 $done({}) 原样放行，不触碰业务接口。
+// 注意：真机 http-response(body) 脚本中 $response.body 为二进制对象（capture preview 中为 string），
+//       需先用 TextDecoder 解码，否则条件不命中。
 
-var body = $response.body;
+var raw = $response.body;
+var body = "";
+if (typeof raw === "string") {
+  body = raw;
+} else if (raw && typeof raw.length === "number") {
+  body = new TextDecoder("utf-8").decode(new Uint8Array(raw));
+}
+
 if (
-  typeof body === "string" &&
   body.indexOf("\u5f00\u5c4f\u9875") !== -1 &&
   (body.indexOf("ADVERT") !== -1 || body.indexOf("advert_") !== -1)
 ) {
