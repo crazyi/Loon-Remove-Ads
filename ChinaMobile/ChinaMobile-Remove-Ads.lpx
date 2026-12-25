@@ -1,0 +1,43 @@
+#!name = 中国移动去广告
+#!desc = 去除中国移动 App 开屏广告、启动弹窗/浮层、首页营销区、我的页营销卡片、发现页广告、爱购页悬浮广告与 AI 灵犀悬浮球
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/ChinaMobile/ChinaMobile.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-26
+#!tag = 去广告,中国移动
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+# 第三方广告配置 SDK（冷启动实测请求 /nndm、/v6/gcf，下发启动/广告配置；仅拦截配置子域，不碰隐私合规域 upc.zztfly.com）
+DOMAIN,cfgc.zztfly.com,REJECT
+DOMAIN,cfgc.flysleep.cn,REJECT
+# 移动广告聚合 SDK（实测 /advertapi/.../getAdInfos 返回「我的云盘卡片」等推广素材）
+DOMAIN,ad.mcloud.139.com,REJECT
+
+[Rewrite]
+# 注意：开屏接口 DN/init/startInit 不再整包拒绝（整包拒绝后客户端会回退显示本地缓存的开屏素材），
+# 改为放行 + 响应脚本解密后只删 startImgInfo / startImgurl / actionUrl，其余启动配置保留
+# 首页弹窗调度：排序配置里含 IOP 精准弹窗/卡券/投放系统弹窗等营销弹窗类型，返回空对象让客户端不调度弹窗
+request if ${enabled} == true && ${url} ~= /^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/homepagePopup\/getSortInfo(?:\?.*)?$/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/homePage\/getPopupInfo(?:\?.*)?$/ then reject_dict(200)
+# 发现页（探索/视频 tab）：广告信息流接口，返回空 200 让页面无推广内容
+request if ${enabled} == true && ${url} ~= /^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/(?:DN|DA)\/(?:explorePage\/.*|emotionMarket)(?:\?.*)?$/i then reject(200)
+# 爱购页（rightsmarket H5）悬浮/弹窗广告素材：ctop/bid 广告位竞价接口（抓包 trafficId=AICenter，返回湖北权益/生活缴费/AI尖货等推广素材）
+request if ${enabled} == true && ${url} ~= /^https:\/\/dev\.coc\.10086\.cn\/coc3\/coc3-recommend\/ctop\/bid(?:\?.*)?$/ then reject(200)
+# AI 灵犀悬浮条底部滚动营销文字（乐摩吧满减券等），配合布局脚本移除灵犀组件双保险
+request if ${enabled} == true && ${url} ~= /^https:\/\/dev\.coc\.10086\.cn\/coc3\/coc3-recommend\/linxi\/bottomTextV2(?:\?.*)?$/ then reject(200)
+
+[Script]
+# x-pen:14 加密响应：解密后剔除广告字段并重加密重签（r-token）
+response if ${enabled} == true && ${url} ~= /^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/(?:DN\/(?:init\/(?:startInit|getNavigation)|multipleInterfaces\/aggregationData|homePage\/getTopAreaList|myPageNew\/getMyPageNew|mypage\/getMyPageWaterFall|titleBar\/getIcon|searchWord\/getSearchWordInfo)|DH\/toast\/august\/getToast)(?:\?.*)?$/ then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/ChinaMobile/ChinaMobile.js") with requires_body=true, timeout=10, tag="中国移动去广告"
+# 爱购页布局 JSON（明文）：移除 Rights-LingxiComp（AI 灵犀悬浮球）与 Rights-FloatComp（悬浮广告）组件实例
+response if ${enabled} == true && ${url} ~= /^https:\/\/res\.coc\.10086\.cn\/res\/cdn\/coc1\/fixedPath\/production\.rightsmarket-h5-canvas\.online\.layout\.[^\/?#]+\.json(?:[?#]|$)/ then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/ChinaMobile/ChinaMobile.js") with requires_body=true, timeout=10, tag="中国移动去广告-爱购布局"
+# 爱购页布局请求阶段：剥离 If-None-Match / If-Modified-Since，强制返回完整 200（304 走本地缓存时响应脚本拿不到 body，灵犀/悬浮组件去不掉）
+request if ${enabled} == true && ${url} ~= /^https:\/\/res\.coc\.10086\.cn\/res\/cdn\/coc1\/fixedPath\/production\.rightsmarket-h5-canvas\.online\.layout\.[^\/?#]+\.json(?:[?#]|$)/ then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/ChinaMobile/ChinaMobile.js") with timeout=10, tag="中国移动去广告-爱购布局防缓存"
+
+[Mitm]
+hostname = client.app.coc.10086.cn, dev.coc.10086.cn, res.coc.10086.cn
