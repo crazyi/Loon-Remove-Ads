@@ -1,26 +1,37 @@
-// 百度贴吧 · 吧内帖子列表（frs/page?cmd=301001）「精选热推」信息流去广告
+// 百度贴吧 · 吧内帖子列表（frs/page?cmd=301001）去广告与去卡片
 // 运行时脚本名（Loon）：tieba-frspage-ads.js
 //
-// 依据（2026-12-27 实测，贴吧 23.0.1.0，请求 id 230853）：
+// 依据（2026-12-27 实测，贴吧 23.0.1.0，请求 id 230853 / 240127）：
 //   POST https://tiebac.baidu.com/c/f/frs/page?cmd=301001&format=protobuf
 //   响应为 protobuf（Content-Type: application/octet-stream，X_bd_data_type: msgpack,nginx）
 //     顶层 field 1 = 6B 元数据
 //     顶层 field 2 = 主体（LEN）
-//       └ field 2 重复 = 帖子/卡片条目；广告卡体积约 95KB，含
-//                        field 24 / field 33 广告 JSON（"ad_source_type"、"精选热推"）
-//   处理：仅删除主体中的 field 2 条目，且该条目字节内必须含广告标记，防误删正常帖子。
+//       ├ field 2 重复 = 帖子/卡片条目；广告卡体积约 95KB，含
+//       │                field 33 / field 30 广告 JSON（"ad_source_type"、"精选热推"）
+//       └ field 126 = 副卡片容器（LEN），内含 field 2 重复条目：
+//                      普通卡片、话题卡（dailyTopicCard）、侧边吧推荐（sideway）、
+//                      「核心吧友专属」评分卡（card_type=bawuScoreCard，
+//                      含 "核心吧友专属" / "请您为本吧氛围体验进行打分" / feed_feedback_icon_list）
+//   处理：
+//     1) 删除主体中带广告标记的 field 2 条目；
+//     2) 删除 field 126 容器内带 bawuScoreCard / 核心吧友专属 标记的 field 2 条目；
+//   仅删除命中的条目并重算各级长度，其余字段字节原样保留。
 //
 // 注意：真机 Loon http-response(body) 脚本里 $response.body 是 Uint8Array，
 //       全程做字节级 protobuf 读写，并以 Uint8Array 返回；解析异常一律原样放行。
 
 (function () {
-  var markers = [];
-  try { markers.push(new TextEncoder().encode("ad_source_type")); } catch (e) {}
-  try { markers.push(new TextEncoder().encode("精选热推")); } catch (e) {}
+  var adMarkers = [], cardMarkers = [];
+  try {
+    adMarkers.push(new TextEncoder().encode("ad_source_type"));
+    adMarkers.push(new TextEncoder().encode("精选热推"));
+    cardMarkers.push(new TextEncoder().encode("bawuScoreCard"));
+    cardMarkers.push(new TextEncoder().encode("核心吧友专属"));
+  } catch (e) {}
 
   try {
     var body = $response.body;
-    if (!(body instanceof Uint8Array) || body.length < 16 || markers.length === 0) {
+    if (!(body instanceof Uint8Array) || body.length < 16 || adMarkers.length === 0) {
       $done({}); return;
     }
 
@@ -42,9 +53,9 @@
       return new Uint8Array(out);
     }
 
-    function hasMarker(buf, s, e) {
-      for (var m = 0; m < markers.length; m++) {
-        var pat = markers[m], n = pat.length;
+    function hasAny(buf, s, e, pats) {
+      for (var m = 0; m < pats.length; m++) {
+        var pat = pats[m], n = pat.length;
         if (e - s < n) continue;
         outer: for (var i = s; i <= e - n; i++) {
           for (var j = 0; j < n; j++) {
@@ -100,6 +111,26 @@
       return out;
     }
 
+    // 用新的子字段列表重建一个 LEN 消息：保留原标签字节，重算长度
+    function rebuild(node, kept) {
+      var inner = concat(kept);
+      return [body.subarray(node.start, node.tagEnd), varintBytes(inner.length), inner];
+    }
+
+    // 过滤 node 的直接子字段；无删除时返回 null
+    function filterKids(node, drop) {
+      var kids = parseFields(body, node.vs, node.ve);
+      if (!kids) return null;
+      var kept = [], removed = false;
+      for (var k = 0; k < kids.length; k++) {
+        var kid = kids[k];
+        if (drop(kid)) { removed = true; continue; }
+        kept.push(body.subarray(kid.start, kid.end));
+      }
+      if (!removed) return null;
+      return rebuild(node, kept);
+    }
+
     var top = parseFields(body, 0, body.length);
     if (!top) { $done({}); return; }
 
@@ -115,23 +146,31 @@
         parts.push(body.subarray(node.start, node.end));
         continue;
       }
-      var kept = [], removed = false;
+      var keptMain = [], mainChanged = false;
       for (var k = 0; k < kids.length; k++) {
         var kid = kids[k];
-        if (kid.f === 2 && kid.w === 2 && hasMarker(body, kid.vs, kid.ve)) {
-          removed = true;
+        if (kid.f === 2 && kid.w === 2 && hasAny(body, kid.vs, kid.ve, adMarkers)) {
+          mainChanged = true;
           continue;
         }
-        kept.push(body.subarray(kid.start, kid.end));
+        if (kid.f === 126 && kid.w === 2) {
+          var sub = filterKids(kid, function (g) {
+            return g.f === 2 && g.w === 2 && hasAny(body, g.vs, g.ve, cardMarkers);
+          });
+          if (sub) {
+            for (var s = 0; s < sub.length; s++) keptMain.push(sub[s]);
+            mainChanged = true;
+            continue;
+          }
+        }
+        keptMain.push(body.subarray(kid.start, kid.end));
       }
-      if (!removed) {
+      if (!mainChanged) {
         parts.push(body.subarray(node.start, node.end));
         continue;
       }
-      var inner = concat(kept);
-      parts.push(body.subarray(node.start, node.tagEnd));
-      parts.push(varintBytes(inner.length));
-      parts.push(inner);
+      var mainParts = rebuild(node, keptMain);
+      for (var p = 0; p < mainParts.length; p++) parts.push(mainParts[p]);
       changed = true;
     }
 
