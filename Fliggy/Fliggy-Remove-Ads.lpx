@@ -1,5 +1,5 @@
 #!name = 飞猪去广告
-#!desc = 去除飞猪旅行广告：拦截酒店详情页 h5-crm-poplayer 弹层与广告统计域名（V10.0.17 实测），并清理旧版 mtop 广告接口（上游兼容，V10 实测未命中）
+#!desc = 去除飞猪旅行广告：拦截开屏预下载视频（tbexpand.alicdn.com）、酒店详情页 h5-crm-poplayer 弹层与广告统计域名（V10.0.17 实测），并清理旧版 mtop 广告接口（上游兼容，V10 实测未命中）
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Fliggy/Fliggy.png
@@ -12,7 +12,14 @@
 enabled = switch,true,type=boolean,tag=启用
 
 [Rule]
-# ===== V10.0.17 实测命中（抓包 capture 307，2026-12-26 18:24-18:35） =====
+# ===== V10.0.17 实测命中：开屏广告预下载视频（抓包 308，2026-12-26 19:05:22-19:05:25） =====
+# 证据：id=186732/186735/186736/186737/186738 —— 启动后 3 秒内连续 5 个 GET
+#   https://tbexpand.alicdn.com/<13位数字>/<16位hex>.mp4?auth_key=…&b=publish&p=cloudvideo_http_video_extranet_notrans
+#   每个 206~283KB、622x1280、4 秒；抽帧内容为「跨年·飞猪超级VIP 300元起住万豪酒店」等开屏素材，对应开屏左上角「已预下载 5」
+# 整段抓包内 tbexpand.alicdn.com 只有这 5 个请求；酒店宣传片走 bizcommon.alicdn.com，不在此规则范围
+URL-REGEX,^https?://tbexpand\.alicdn\.com/\d+/[0-9a-f]+\.mp4(\?|$),REJECT
+
+# ===== V10.0.17 实测命中（抓包 307，2026-12-26 18:24-18:35） =====
 # 广告曝光/点击上报：h-adashx.ut.fliggy.com/upload 46 次；adashx.ut.fliggy.com 4 次（单次上传 100~320KB）；ad-track.fliggy.com 1 次
 DOMAIN-SUFFIX,h-adashx.ut.fliggy.com,REJECT
 DOMAIN-SUFFIX,adashx.ut.fliggy.com,REJECT
@@ -59,4 +66,5 @@ request if ${enabled} == true && ${url} ~= /mtop\.trip\.hotel\.recommend/ then r
 response if ${enabled} == true && ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.(?:fliggy\.crm\.screen\.availablesplashstrategies|trip\.badge\.query|trip\.search\.hotword\.rax|fliggy\.traveldetail\.ultron\.detail\.thirdscreen\.get|fliggy\.ssif\.pattern\.home|fliggy\.guide\.pattern\.route)\// && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Fliggy/Fliggy-Remove-Ads.js?v=1") with requires_body=true, timeout=30, tag="飞猪广告字段清理"
 
 [Mitm]
-hostname = market.m.taobao.com,acs.m.taobao.com
+# tbexpand.alicdn.com：读取开屏视频 URL 以执行 URL-REGEX 拒绝（仅匹配 /<数字>/<hex>.mp4 的短路径素材）
+hostname = tbexpand.alicdn.com,market.m.taobao.com,acs.m.taobao.com
