@@ -1,0 +1,62 @@
+#!name = 飞猪去广告
+#!desc = 去除飞猪旅行广告：拦截酒店详情页 h5-crm-poplayer 弹层与广告统计域名（V10.0.17 实测），并清理旧版 mtop 广告接口（上游兼容，V10 实测未命中）
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Fliggy/Fliggy.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-26
+#!tag = 去广告,飞猪旅行
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+# ===== V10.0.17 实测命中（抓包 capture 307，2026-12-26 18:24-18:35） =====
+# 广告曝光/点击上报：h-adashx.ut.fliggy.com/upload 46 次；adashx.ut.fliggy.com 4 次（单次上传 100~320KB）；ad-track.fliggy.com 1 次
+DOMAIN-SUFFIX,h-adashx.ut.fliggy.com,REJECT
+DOMAIN-SUFFIX,adashx.ut.fliggy.com,REJECT
+DOMAIN-SUFFIX,ad-track.fliggy.com,REJECT
+# 阿里统计埋点：WebView 启动即加载 log.mmstat.com/eg.js 与 wgo.mmstat.com/three-finger.h5.boot-init
+DOMAIN-SUFFIX,log.mmstat.com,REJECT
+DOMAIN-SUFFIX,wgo.mmstat.com,REJECT
+
+[Rewrite]
+# ===== V10.0.17 实测命中：酒店详情页 CRM 弹层（飞猪新人红包/酒店惊喜红包） =====
+# 证据：抓包 id=183177（GET .../h5-crm-poplayer/pages/home/index.html.fmanifest.html，referer=page://flutter_view/hotel_detail_flutter），
+#       其 offlineResources 指向 g.alicdn.com/trip/h5-crm-poplayer/2.7.18 与 gw.alipayobjects.com 的 lottie 素材（id=183183）
+request if ${enabled} == true && ${url} ~= /^https:\/\/market\.m\.taobao\.com\/app\/trip\/h5-crm-poplayer\// then reject(200)
+
+# ===== 上游兼容规则（来源：xingjiu29/Fliggy Fliggy.plugin，2026-12-24） =====
+# 说明：以下 mtop 接口在本机 V10.0.17 保留窗口内 0 次命中，保留用于旧版/其他入口；如遇频道页空白可停用本插件对照
+request if ${enabled} == true && ${url} ~= /mtop\.fliggy\.crm\.pageresources/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.fliggy\.crm\.popresource/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.fliggy\.crm\.screen\.predict/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.my\.recommendcard/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.fliggy\.tripzoo\.newcrowd\.couponlist/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.marketing\.section/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.hotel\.bnbguessyoulikev2/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.hotel\.guess\.recommend/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.hotel\.homerecommend/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.hotel\.hotelhome/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.train\.coupon/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.train\.queryrecommendroute/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.fliggy\.recommend\.common\.guess\.tab\.feeds/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.tfsug\.home\.topbanner/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.traffic\.prefetchresource/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.train\.homepage/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.tfsug\.sug\.list/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.cheap\.flight\.suggest/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.train\.searchranklist/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.bus\.bushomepage/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.tfsug\.home/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.traffic\.homepage\.gateway/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.ftaxi\.promotion\.cards\.suggest/ then reject_dict(200)
+request if ${enabled} == true && ${url} ~= /mtop\.trip\.hotel\.recommend/ then reject_dict(200)
+
+[Script]
+# ===== 上游兼容脚本（V10.0.17 实测 0 命中）：清理 mtop 广告字段，保持明文/Base64 输入输出对称 =====
+response if ${enabled} == true && ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.(?:fliggy\.crm\.screen\.availablesplashstrategies|trip\.badge\.query|trip\.search\.hotword\.rax|fliggy\.traveldetail\.ultron\.detail\.thirdscreen\.get|fliggy\.ssif\.pattern\.home|fliggy\.guide\.pattern\.route)\// && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Fliggy/Fliggy-Remove-Ads.js?v=1") with requires_body=true, timeout=30, tag="飞猪广告字段清理"
+
+[Mitm]
+hostname = market.m.taobao.com,acs.m.taobao.com
