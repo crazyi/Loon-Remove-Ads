@@ -1,0 +1,47 @@
+#!name = QQ音乐去广告
+#!desc = v1：继承旧插件已验证命中的独立广告域名，将 tmead.y.qq.com 整域 REJECT 修正为 maproxy 合法空 proto mock + 精确上报拦截，补齐广点通素材/点击域名与 fcg_get_advert 广告接口
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/QQMusic/QQMusic.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(998)
+#!date = 2026-12-26
+#!tag = 去广告,QQ音乐
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+# 继承旧插件 QQMusic_remove_ads.lpx 中已验证命中的独立广告域名（请求记录 DNS-REJECT 21 次）
+DOMAIN,adstats.tencentmusic.com,REJECT
+DOMAIN,ad.tencentmusic.com,REJECT
+DOMAIN,adcdn.tencentmusic.com,REJECT
+DOMAIN,adcdn6.tencentmusic.com,REJECT
+DOMAIN,adexpo.tencentmusic.com,REJECT
+DOMAIN,adclick.tencentmusic.com,REJECT
+DOMAIN,mc.tencentmusic.com,REJECT
+DOMAIN,monitor.music.qq.com,REJECT
+# 旧插件整域 REJECT tmead.y.qq.com 会让 TME SDK 判定「刷新失败」并回退本地缓存，
+# 改为仅拒绝上报接口；取件接口 maproxy/getPbCompressAd 由下方 [Rewrite] 返回合法空 proto
+URL-REGEX,^https://tmead\.y\.qq\.com/mareportsimp/,REJECT
+URL-REGEX,^https://tmeadkg\.y\.qq\.com/mareportbatch/,REJECT
+# 备用广告取件域名（旧插件保留项）
+DOMAIN,tmeadbak.y.qq.com,REJECT
+DOMAIN,tmeadquic.y.qq.com,REJECT
+# 广点通（TME 广告 SDK 素材/点击/上报）
+DOMAIN,pgdt.gtimg.cn,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN-SUFFIX,gdtimg.com,REJECT
+# 广告位获取接口（capture 310 id 205129，357 B 加密响应）
+URL-REGEX,^https://c6\.y\.qq\.com/tips/fcgi-bin/fcg_get_advert\.fcg,REJECT
+
+[Rewrite]
+# TME 广告取件：mock 为真实空广告响应（184 B proto：field1=0, field5=服务器时间,
+#   field7=128B token, field9=999999999, field10=0, field11=32B trace, field13=1；无广告段）。
+#   已解析 capture 310 id 206675 的 QQ音乐原始 getPbCompressAd 响应（1263 B），
+#   字段结构与喜马拉雅实测一致（field 1/5/7/9/10/11/13），故复用其已验证的合法空 proto。
+response if ${enabled} == true && ${url} ~= /^https:\/\/(tmead|tmeadkg)\.y\.qq\.com\/maproxy\//i then response.body.mock("text", "CAAo/drqwqo0OoABYVh0MHZ5UHhIVlhsQ3JmNnRIcFVwL2NERmNSeUF4MStEUk5kSEZrOXIvQmw3T2hyRFkvZ2UrdVRLQkt2MEJ6bUJVaGE3VVpvNmhxVFRZbWtIUFlpMVJjT05pTTV5QVZ6bzNyV0RsQmJVb0Z5RTYzQmZyclBHVk84MVpuVG8vU0dI/5Pr3ANQAFogODJlZjVjNDcwMDAwMDAxMDFlMjk3MGU1NmIyZDI1OGNoAQ==", 200, true)
+response if ${enabled} == true && ${url} ~= /^https:\/\/(tmead|tmeadkg)\.y\.qq\.com\/maproxy\//i then response.header.set("content-type", "application/proto")
+
+[Mitm]
+hostname = tmead.y.qq.com, tmeadkg.y.qq.com
