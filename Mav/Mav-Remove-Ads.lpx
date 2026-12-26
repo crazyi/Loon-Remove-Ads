@@ -1,0 +1,57 @@
+#!name = Mav去广告
+#!desc = 去除 missav.ws 首页与播放页的直播悬浮窗、smartpop 弹窗、300x250 视频广告、右下角悬浮广告及追踪像素（抓包 309 实测）
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Mav/Mav.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-26
+#!tag = 去广告,Mav
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+# ===== 1. Stripchat / myavlive 直播悬浮窗（htmlAds[0] + 播放器下方固定位）=====
+# 证据：首页 190110、播放页 190355 内嵌 htmlAds[0] 加载 creative.myavlive.com/widgets/Spot/lib.js；
+#       播放页另有 creative.myavlive.com/widgets/v4/Universal?...&campaignId=under_player 固定 iframe
+# 旧插件有效规则（继承）
+DOMAIN,creative.myavlive.com,REJECT
+# 190447 GET go.myavlive.com/abc.gif（追踪像素）
+DOMAIN,go.myavlive.com,REJECT
+# 190203/190403 creative.greentrafsa.com/widgets/v4/Universal + go.greentrafsa.com 共 57 次
+DOMAIN-SUFFIX,greentrafsa.com,REJECT
+# 190389 creative.mavrtracktor.com/widgets/v4/Universal + 190455 go.mavrtracktor.com/app/domain-checker/check-result
+DOMAIN-SUFFIX,mavrtracktor.com,REJECT
+# go.superchatlive.com/abc.gif 共 8 次追踪像素
+DOMAIN-SUFFIX,superchatlive.com,REJECT
+# 广告 widget 静态资源、预览与直播流（190461 /api/models 返回的主播列表）
+DOMAIN-SUFFIX,strpst.com,REJECT
+DOMAIN-SUFFIX,growcdnssedge.com,REJECT
+DOMAIN,static-lvlt.xhcdn.com,REJECT
+# 190445/190446 img.doppiocdn.com/snapshot/... 直播快照，共 59 次
+DOMAIN-SUFFIX,doppiocdn.com,REJECT
+
+# ===== 2. smartpop 弹窗（htmlAds[3]）=====
+# 源码：go.mayzaent.com/smartpop/...；抓包 190146-190154、190207 共 9 次 302 跳转
+DOMAIN-SUFFIX,mayzaent.com,REJECT
+
+# ===== 3. 右下角悬浮 iframe（htmlAds[1]）与图片广告（htmlAds[2]）=====
+# 源码：jp.medialhot.shop/s1/...（本次未随机抽中）
+DOMAIN-SUFFIX,medialhot.shop,REJECT
+# 190392 GET s.pine-harbor.shop/s1/bc21a4fe-... 返回内嵌 300x250 广告的 iframe；另有 /cdn-cgi/rum 上报
+DOMAIN-SUFFIX,pine-harbor.shop,REJECT
+# 190417 GET static.javhdhello.com/h5/files/17896/300x250.html 返回视频广告落地页；190454/190456 为 300x250 广告视频
+DOMAIN-SUFFIX,javhdhello.com,REJECT
+# 源码：partwithner.com/partners/hgai1/inpage.gif（本次未随机抽中）
+DOMAIN-SUFFIX,partwithner.com,REJECT
+
+# ===== 4. 底部固定广告位（旧插件有效规则继承）=====
+# 源码：//cdn.tsyndicate.com/sdk/v1/ms.js（300x250 广告位）
+DOMAIN-SUFFIX,tsyndicate.com,REJECT
+# 旧插件保留，本次未命中，用于旧版兼容
+DOMAIN-SUFFIX,trackwilltrk.com,REJECT
+
+# ===== 5. 弹窗跳转落地页 =====
+# 190465 GET https://missav.ws/pop 返回混淆脚本 window.location.href='https://1919723.com/diffusedpassionquaking/?...'
+DOMAIN,1919723.com,REJECT
