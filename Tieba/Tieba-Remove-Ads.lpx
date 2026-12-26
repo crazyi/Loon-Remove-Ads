@@ -1,5 +1,5 @@
 #!name = 百度贴吧信息流去广告
-#!desc = 去除贴吧吧内帖子列表（frs/threadlist、frs/page）与首页推荐流（excellent/personalized、ad/getFeedAd）里的信息流广告
+#!desc = 去除贴吧吧内帖子列表（frs/threadlist、frs/page）与首页推荐流（excellent/personalized、ad/getFeedAd）里的信息流广告，以及吧内首页顶部的小卖部、更多板块、许愿树与度小满广告
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/Tieba.png
@@ -18,6 +18,8 @@ response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f
 response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/frs\/page(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-frspage-ads.js") with requires_body=true, timeout=20, tag="贴吧吧内页去广告"
 # 3) 首页推荐流：personalized 主体 field 9（广告条目）+ getFeedAd 主体非空 field 3/4（广告创意）
 response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/(excellent\/personalized|ad\/getFeedAd)(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-feed-ads.js") with requires_body=true, timeout=20, tag="贴吧推荐流去广告"
+# 4) 吧内首页顶部模块：小卖部、更多板块、许愿树、度小满广告
+response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/frs\/frsBottom(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-frsbottom-ads.js") with requires_body=true, timeout=20, tag="贴吧吧内顶部去广告"
 
 [Mitm]
 hostname = tiebac.baidu.com
