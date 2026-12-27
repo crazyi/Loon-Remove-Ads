@@ -1,5 +1,5 @@
 #!name = 百度贴吧信息流去广告
-#!desc = 去除贴吧吧内帖子列表（frs/threadlist、frs/page）与首页推荐流（excellent/personalized、ad/getFeedAd）里的信息流广告、「核心吧友专属」评分卡、「本吧的人都在逛的热门吧」推荐卡与话题卡，以及吧内首页顶部的小卖部、更多板块、许愿树、度小满广告与活动浮层
+#!desc = 去除贴吧吧内帖子列表（frs/threadlist、frs/page）与首页推荐流（excellent/personalized、ad/getFeedAd）里的信息流广告、「核心吧友专属」评分卡、「本吧的人都在逛的热门吧」推荐卡与话题卡，吧内首页顶部的小卖部、更多板块、许愿树、度小满广告与活动浮层，以及帖子页右侧悬浮的「现金红包」等悬浮挂件广告
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/Tieba.png
@@ -20,6 +20,8 @@ response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f
 response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/(excellent\/personalized|ad\/getFeedAd)(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-feed-ads.js") with requires_body=true, timeout=20, tag="贴吧推荐流去广告"
 # 4) 吧内首页顶部模块：小卖部、更多板块、许愿树、度小满广告与活动浮层（activityhead）
 response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/frs\/frsBottom(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-frsbottom-ads.js") with requires_body=true, timeout=20, tag="贴吧吧内顶部去广告"
+# 5) 全局配置 sync：清空 floating_icon 悬浮挂件位（帖子页右侧「50元 现金红包」等悬浮广告）
+response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/sync(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-sync-ads.js") with requires_body=true, timeout=20, tag="贴吧悬浮挂件去广告"
 
 [Mitm]
 hostname = tiebac.baidu.com
