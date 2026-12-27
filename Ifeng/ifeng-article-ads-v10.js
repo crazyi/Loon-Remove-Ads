@@ -1,5 +1,5 @@
 // 凤凰网移动端文章页（*.ifeng.com/c/<base62Id>，原创/资讯/娱乐等频道）· 去广告
-// 运行时脚本名（Loon）：ifeng-article-ads.js  版本：v9（20261227）
+// 运行时脚本名（Loon）：ifeng-article-ads.js  版本：v10（20261227）
 //
 // 依据（2026-12-27 实测 https://original.ifeng.com/c/8zAz4m2Yq9T）：
 //   1) 文章页 HTML 内嵌 `var allData = {...}`，含广告位配置字段（adHead/adBody/*Ad/*Ad0..2），
@@ -27,9 +27,15 @@
 //      （y≈11171，原由 allData.hotNews + fiction 渲染）。按用户要求从「独家原创」起整块隐藏，
 //      保留其上的正文与「热门评论」。只隐藏三个 section 即可让其无类外层容器自然塌缩，
 //      不使用 `:has()`，避免老 WebKit 因不识别该伪类而丢弃整条 CSS。
+//   8) 版权声明（2026-12-27 11:15 用户要求去掉「版权申明和特别声明」）：
+//      - 声明文本块：`<setion aria-label="版权声明" class="index_copyRight_pkaVc">`（站方标签拼写为
+//        setion），含「特别声明：以上作品内容…大风号…」与英文 Notice，灰底 #f5f5f5，高约 225px；
+//        其灰盒实际延伸到「责任编辑」行顶部约 13px，视觉上像半透明悬浮框遮住责任编辑，隐藏后一并消失；
+//      - 正文末尾版权提示图：`<p class="detailPic"><img src="..._size71_w1080_h119.png"></p>`
+//        （红凤凰 logo +「版权声明：文章为凤凰网独家版权所有，禁止转载！」）。
 // 处理：
 //   - 清空 allData 中的广告配置字符串字段；过滤 hotNews 黑名单条目与 fiction 小说导流；
-//   - 在 </head> 前注入样式：隐藏上述「打开 app」按钮/导流条/图片浮层/分享区/滚动热词条/评论区下方推荐信息流、自动展开全文；
+//   - 在 </head> 前注入样式：隐藏上述「打开 app」按钮/导流条/图片浮层/分享区/滚动热词条/评论区下方推荐信息流/版权声明块与版权提示图、自动展开全文；
 //   - 非文章页（无「正文」标记）、无 allData、解析失败或无需改动时原样放行。
 
 (function () {
@@ -132,6 +138,10 @@
         '[class*="index_hot_box_"],[class*="index_hot_spots_"]{display:none!important}' +
         // 热门评论下方推荐信息流：「独家原创」「财经信源」「科技精选」
         'section[class*="index_block_"]{display:none!important}' +
+        // 版权声明：特别声明文本块（含英文 Notice）与正文末尾红凤凰版权提示图
+        'setion[aria-label="版权声明"],section[aria-label="版权声明"]{display:none!important}' +
+        'section[aria-label="正文"] p.detailPic:has(>img[src*="_w1080_h119."]){display:none!important}' +
+        'section[aria-label="正文"] p.detailPic>img[src*="_w1080_h119."]{display:none!important}' +
         // 图片点击后的「打开凤凰新闻」浮层与广告位占位
         '.callUpBox,.callUpBoxTitle,[c]{display:none!important}' +
         '</style>';

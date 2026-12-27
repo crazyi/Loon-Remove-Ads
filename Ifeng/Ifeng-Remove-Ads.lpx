@@ -1,5 +1,5 @@
 #!name = 凤凰网去广告
-#!desc = 凤凰网移动端去广告：首页只保留正常新闻并拦截广告域名、去掉底部独家原创及下方推荐信息流；文章页去掉「打开 app」按钮/底部导流条/分享区/滚动热词条/评论区下方独家原创等推荐信息流、自动展开全文并清空广告位
+#!desc = 凤凰网移动端去广告：首页只保留正常新闻并拦截广告域名、去掉底部独家原创及下方推荐信息流；文章页去掉「打开 app」按钮/底部导流条/分享区/滚动热词条/评论区下方独家原创等推荐信息流/版权声明与特别声明、自动展开全文并清空广告位
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/Ifeng.png
@@ -32,8 +32,8 @@ DOMAIN,cm.fastapi.net,REJECT
 [Script]
 # 首页 HTML：删除 allData 中的广告条目（hasAdIcon / 翻阅小说 / yc.ifeng.com/book），清空非新闻模块（小说/有声/书架/尚品/APP 推荐/广告配置），并注入隐藏样式（隐藏底部独家原创/财经信源/科技精选/查看更多/应用推荐空壳）
 response if ${enabled} == true && ${url} ~= /^https?:\/\/i\.ifeng\.com\/(\?.*)?$/ && ${response.status} == 200 && ${response.header['Content-Type']} ~= /text\/html/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/ifeng-page-ads-v7.js") with requires_body=true, timeout=20, tag="凤凰网首页去广告"
-# 文章页 HTML：隐藏「打开 app 阅读更多精彩内容」按钮、底部「相关阅读」导流条、微博/QQ空间分享区、责编下方滚动热词条（工信部/2028蓝营…）、图片「打开凤凰新闻」浮层，用样式取消 800px 截断自动展开全文，清空 allData 广告位配置（不再生成正文广告卡/悬浮广告），并隐藏评论区下方「独家原创/财经信源/科技精选」推荐区块与更下方「热点新闻」区（保留正文与热门评论）；脚本改用带版本号文件名（v9/v7）触发 Loon 重新拉取，避免远端脚本缓存旧版
-response if ${enabled} == true && ${url} ~= /^https?:\/\/(i|news|original|v|finance|pingce|ent|fo|health|mil|tech|travel|history|known|sports|auto|fashion|ishare|foodnwine|feng|culture|gongyi|edu|city)\.ifeng\.com\/c\// && ${response.status} == 200 && ${response.header['Content-Type']} ~= /text\/html/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/ifeng-article-ads-v9.js") with requires_body=true, timeout=20, tag="凤凰网文章页去广告"
+# 文章页 HTML：隐藏「打开 app 阅读更多精彩内容」按钮、底部「相关阅读」导流条、微博/QQ空间分享区、责编下方滚动热词条（工信部/2028蓝营…）、图片「打开凤凰新闻」浮层，用样式取消 800px 截断自动展开全文，清空 allData 广告位配置（不再生成正文广告卡/悬浮广告），隐藏评论区下方「独家原创/财经信源/科技精选」推荐区块与更下方「热点新闻」区（保留正文与热门评论），并隐藏正文末尾版权提示图与「版权声明」特别声明灰底块（含英文 Notice，同时消除其灰底遮挡责任编辑行）
+response if ${enabled} == true && ${url} ~= /^https?:\/\/(i|news|original|v|finance|pingce|ent|fo|health|mil|tech|travel|history|known|sports|auto|fashion|ishare|foodnwine|feng|culture|gongyi|edu|city)\.ifeng\.com\/c\// && ${response.status} == 200 && ${response.header['Content-Type']} ~= /text\/html/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/ifeng-article-ads-v10.js") with requires_body=true, timeout=20, tag="凤凰网文章页去广告"
 
 [Mitm]
 hostname = i.ifeng.com, news.ifeng.com, original.ifeng.com, v.ifeng.com, finance.ifeng.com, pingce.ifeng.com, ent.ifeng.com, fo.ifeng.com, health.ifeng.com, mil.ifeng.com, tech.ifeng.com, travel.ifeng.com, history.ifeng.com, known.ifeng.com, sports.ifeng.com, auto.ifeng.com, fashion.ifeng.com, ishare.ifeng.com, foodnwine.ifeng.com, feng.ifeng.com, culture.ifeng.com, gongyi.ifeng.com, edu.ifeng.com, city.ifeng.com
