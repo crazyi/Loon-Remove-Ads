@@ -1,5 +1,5 @@
 // 凤凰网移动端文章页（*.ifeng.com/c/<base62Id>，原创/资讯/娱乐等频道）· 去广告
-// 运行时脚本名（Loon）：ifeng-article-ads.js  版本：v1（20261227）
+// 运行时脚本名（Loon）：ifeng-article-ads.js  版本：v5（20261227）
 //
 // 依据（2026-12-27 实测 https://original.ifeng.com/c/8zAz4m2Yq9T）：
 //   1) 文章页 HTML 内嵌 `var allData = {...}`，含广告位配置字段（adHead/adBody/*Ad/*Ad0..2），
@@ -13,9 +13,14 @@
 //   3) 「打开 app 阅读更多精彩内容」按钮：`div.index_link_wek7z > div.index_linkButton_0zHJ9`；
 //      底部固定 APP 导流条：`section[aria-label="相关阅读"]`（含「打开」按钮与下载链接）；
 //      图片上的「打开凤凰新闻，查看更多高清图片」浮层 `.callUpBox`。
+//   4) 文章底部「热点新闻」列表：由 `allData.hotNews`（新闻）+ `allData.fiction`（翻阅小说导流，
+//      `m.yc.ifeng.com/book/...`）混排渲染。按用户要求从 hotNews 移除标题命中黑名单
+//      （`/乌前高官/`）的条目；同时过滤 fiction 中 yc.ifeng.com/book 的小说导流条目。
+//   5) 正文底部原生分享区 `div.index_share_box_*`：`li[data-app="sinaWeibo"]`（微博）与
+//      `li[data-app="QZone"]`（QQ空间），按用户要求整块隐藏。
 // 处理：
-//   - 清空 allData 中的广告配置字符串字段；
-//   - 在 </head> 前注入样式：隐藏上述「打开 app」按钮/导流条/图片浮层、自动展开全文；
+//   - 清空 allData 中的广告配置字符串字段；过滤 hotNews 黑名单条目与 fiction 小说导流；
+//   - 在 </head> 前注入样式：隐藏上述「打开 app」按钮/导流条/图片浮层/分享区、自动展开全文；
 //   - 非文章页（无「正文」标记）、无 allData、解析失败或无需改动时原样放行。
 
 (function () {
@@ -43,6 +48,9 @@
       return -1;
     }
 
+    // 热点新闻黑名单（按标题匹配，按需增删）
+    var HOT_BLACKLIST = /乌前高官/;
+
     // 1) 清空 allData 中的广告位配置（adHead / adBody / *Ad / *Ad0..9）
     var marker = "var allData = ";
     var mi = html.indexOf(marker);
@@ -63,6 +71,28 @@
                 obj[key] = "";
                 touched = true;
               }
+            }
+            // 1b) 过滤热点新闻黑名单条目
+            if (Array.isArray(obj.hotNews)) {
+              var keptHot = [];
+              for (var h = 0; h < obj.hotNews.length; h++) {
+                var hn = obj.hotNews[h];
+                var ht = hn && typeof hn.title === "string" ? hn.title : "";
+                if (HOT_BLACKLIST.test(ht)) { touched = true; continue; }
+                keptHot.push(hn);
+              }
+              obj.hotNews = keptHot;
+            }
+            // 1c) 过滤文章页热点新闻中的翻阅小说导流（yc.ifeng.com/book）
+            if (Array.isArray(obj.fiction)) {
+              var keptFic = [];
+              for (var f = 0; f < obj.fiction.length; f++) {
+                var fit = obj.fiction[f];
+                var fu = fit && typeof fit.url === "string" ? fit.url : "";
+                if (/yc\.ifeng\.com\/book\//.test(fu)) { touched = true; continue; }
+                keptFic.push(fit);
+              }
+              obj.fiction = keptFic;
             }
             if (touched) {
               var jsonText = JSON.stringify(obj).replace(/<\//g, "<\\/");
@@ -87,6 +117,8 @@
         'section[aria-label="正文"]{height:auto!important;overflow:visible!important}' +
         'section[aria-label="正文"] [class*="index_more_"],section[aria-label="正文"] [class*="index_mask_"]{display:none!important}' +
         'section[aria-label="正文"]~div[class*="index_tip_"],div[class*="index_tip_nAXAc"]{display:none!important}' +
+        // 正文底部分享区（微博 / QQ空间）
+        'div[class*="index_share_box_"],li[data-app="sinaWeibo"],li[data-app="QZone"]{display:none!important}' +
         // 图片点击后的「打开凤凰新闻」浮层与广告位占位
         '.callUpBox,.callUpBoxTitle,[c]{display:none!important}' +
         '</style>';
