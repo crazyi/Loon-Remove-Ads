@@ -1,5 +1,5 @@
 #!name = 凤凰网去广告
-#!desc = 凤凰网移动端首页（i.ifeng.com）去广告：拦截广告域名并只保留正常新闻（移除插屏/广告位、电商推广卡、翻阅小说/书架/有声书/尚品等非新闻模块）
+#!desc = 凤凰网移动端去广告：首页只保留正常新闻并拦截广告域名；文章页去掉「打开 app」按钮/底部导流条、自动展开全文并清空广告位
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/Ifeng.png
@@ -31,7 +31,9 @@ DOMAIN,cm.fastapi.net,REJECT
 
 [Script]
 # 首页 HTML：删除 allData 中的广告条目（hasAdIcon / 翻阅小说 / yc.ifeng.com/book），清空非新闻模块（小说/有声/书架/尚品/APP 推荐/广告配置），并注入隐藏样式
-response if ${enabled} == true && ${url} ~= /^https?:\/\/i\.ifeng\.com\// && ${response.status} == 200 && ${response.header['Content-Type']} ~= /text\/html/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/ifeng-page-ads.js") with requires_body=true, timeout=20, tag="凤凰网页面去广告"
+response if ${enabled} == true && ${url} ~= /^https?:\/\/i\.ifeng\.com\/(\?.*)?$/ && ${response.status} == 200 && ${response.header['Content-Type']} ~= /text\/html/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/ifeng-page-ads.js") with requires_body=true, timeout=20, tag="凤凰网首页去广告"
+# 文章页 HTML：隐藏「打开 app 阅读更多精彩内容」按钮、底部「相关阅读」导流条、图片「打开凤凰新闻」浮层，用样式取消 800px 截断自动展开全文，并清空 allData 广告位配置（不再生成正文广告卡/悬浮广告）
+response if ${enabled} == true && ${url} ~= /^https?:\/\/(i|news|original|v|finance|pingce|ent|fo|health|mil|tech|travel|history|known|sports|auto|fashion|ishare|foodnwine|feng|culture|gongyi|edu|city)\.ifeng\.com\/c\// && ${response.status} == 200 && ${response.header['Content-Type']} ~= /text\/html/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/ifeng-article-ads.js") with requires_body=true, timeout=20, tag="凤凰网文章页去广告"
 
 [Mitm]
-hostname = i.ifeng.com
+hostname = i.ifeng.com, news.ifeng.com, original.ifeng.com, v.ifeng.com, finance.ifeng.com, pingce.ifeng.com, ent.ifeng.com, fo.ifeng.com, health.ifeng.com, mil.ifeng.com, tech.ifeng.com, travel.ifeng.com, history.ifeng.com, known.ifeng.com, sports.ifeng.com, auto.ifeng.com, fashion.ifeng.com, ishare.ifeng.com, foodnwine.ifeng.com, feng.ifeng.com, culture.ifeng.com, gongyi.ifeng.com, edu.ifeng.com, city.ifeng.com
