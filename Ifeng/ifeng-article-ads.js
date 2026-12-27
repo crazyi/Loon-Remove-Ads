@@ -1,5 +1,5 @@
 // 凤凰网移动端文章页（*.ifeng.com/c/<base62Id>，原创/资讯/娱乐等频道）· 去广告
-// 运行时脚本名（Loon）：ifeng-article-ads.js  版本：v5（20261227）
+// 运行时脚本名（Loon）：ifeng-article-ads.js  版本：v6（20261227）
 //
 // 依据（2026-12-27 实测 https://original.ifeng.com/c/8zAz4m2Yq9T）：
 //   1) 文章页 HTML 内嵌 `var allData = {...}`，含广告位配置字段（adHead/adBody/*Ad/*Ad0..2），
@@ -18,9 +18,12 @@
 //      （`/乌前高官/`）的条目；同时过滤 fiction 中 yc.ifeng.com/book 的小说导流条目。
 //   5) 正文底部原生分享区 `div.index_share_box_*`：`li[data-app="sinaWeibo"]`（微博）与
 //      `li[data-app="QZone"]`（QQ空间），按用户要求整块隐藏。
+//   6) 责编信息下方、热门评论上方的两列滚动热词条：`div.index_hot_box_FPW2f`（内为
+//      `div.index_hot_spots_GWVuW` 两项，如「工信部：明年开展电信资费方案清理规范专项」
+//      「2028蓝营推谁出来选？…」），占用 50px 高，按用户要求整块隐藏（保留「热点新闻」区）。
 // 处理：
 //   - 清空 allData 中的广告配置字符串字段；过滤 hotNews 黑名单条目与 fiction 小说导流；
-//   - 在 </head> 前注入样式：隐藏上述「打开 app」按钮/导流条/图片浮层/分享区、自动展开全文；
+//   - 在 </head> 前注入样式：隐藏上述「打开 app」按钮/导流条/图片浮层/分享区/滚动热词条、自动展开全文；
 //   - 非文章页（无「正文」标记）、无 allData、解析失败或无需改动时原样放行。
 
 (function () {
@@ -119,6 +122,8 @@
         'section[aria-label="正文"]~div[class*="index_tip_"],div[class*="index_tip_nAXAc"]{display:none!important}' +
         // 正文底部分享区（微博 / QQ空间）
         'div[class*="index_share_box_"],li[data-app="sinaWeibo"],li[data-app="QZone"]{display:none!important}' +
+        // 责编信息下方、热门评论上方的滚动热词条（工信部 / 2028蓝营…），保留「热点新闻」区
+        'div[class*="index_hot_box_"]:has(>div[class*="index_hot_spots_"]),div[class*="index_hot_spots_"]{display:none!important}' +
         // 图片点击后的「打开凤凰新闻」浮层与广告位占位
         '.callUpBox,.callUpBoxTitle,[c]{display:none!important}' +
         '</style>';
