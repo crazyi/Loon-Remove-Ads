@@ -1,0 +1,37 @@
+#!name = 凤凰网去广告
+#!desc = 去除凤凰网移动端首页（i.ifeng.com）的插屏/悬浮广告、信息流与焦点图广告位、带「广告」角标的电商推广卡片，并隐藏底部「打开凤凰新闻」APP 导流浮层
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/Ifeng.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-27
+#!tag = 去广告,凤凰网
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+# 凤凰自有广告服务（SDK 常量 ADX_DOMAIN: showmcode/showcode 与 sp/stat 统计）
+DOMAIN,ax.ifeng.com,REJECT
+# YHC 萤火虫广告：展示 iframe、SDK/广告交易与日志
+DOMAIN,i.flive.ifeng.com,REJECT
+DOMAIN-SUFFIX,yhcplatform.com,REJECT
+# 百度联盟（网盟）广告：ifeng 专用模板域、投放 iframe、素材与点击统计
+DOMAIN,bdmap1.ifeng.com,REJECT
+DOMAIN-SUFFIX,pos.baidu.com,REJECT
+DOMAIN-SUFFIX,baidustatic.com,REJECT
+DOMAIN-SUFFIX,eclick.baidu.com,REJECT
+DOMAIN,lupic.cdn.bcebos.com,REJECT
+DOMAIN,render-server.cdn.bcebos.com,REJECT
+# YHC 广告响应 murls 中的第三方 DSP 映射/追踪域名
+DOMAIN,cm.adxvip.com,REJECT
+DOMAIN,dsp.djc888.cn,REJECT
+DOMAIN,cm.fastapi.net,REJECT
+
+[Script]
+# 首页 HTML：移除 allData 中 hasAdIcon=true 的电商推广条目，并注入隐藏样式（广告位占位 [c]、底部 APP 导流浮层）
+response if ${enabled} == true && ${url} ~= /^https?:\/\/i\.ifeng\.com\// && ${response.status} == 200 && ${response.header['Content-Type']} ~= /text\/html/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/ifeng-page-ads.js") with requires_body=true, timeout=20, tag="凤凰网页面去广告"
+
+[Mitm]
+hostname = i.ifeng.com
