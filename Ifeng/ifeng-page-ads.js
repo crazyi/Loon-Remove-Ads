@@ -1,5 +1,5 @@
 // 凤凰网移动端首页（https://i.ifeng.com/）· 页面内嵌内容清理：只保留正常新闻
-// 运行时脚本名（Loon）：ifeng-page-ads.js  版本：v3（20261227）
+// 运行时脚本名（Loon）：ifeng-page-ads.js  版本：v7（20261227）
 //
 // 依据（2026-12-27 实测，无头浏览器抓取 https://i.ifeng.com/）：
 //   1) 首页 HTML 内嵌 `var allData = {...}`（整页内容数据，客户端 React 据此水合渲染）。
@@ -20,6 +20,11 @@
 //        仍拦截广告域名，隐藏样式继续兜底 [c] 占位）。
 //   3) 正常新闻数据（headLines/news/finance/ent/mil/sport/video/tech/society... 各频道
 //      信息流、焦点图 slidePic、hotRankData、original*、localStationData 等）全部保留。
+//   4) 首页底部推荐区块（2026-12-27 10:55 用户要求「去掉独家原创及更下方的信息流」）：
+//      页面尾部的 `section.index_block_UhdjO` 三个区块——「独家原创」「财经信源」「科技精选」
+//      （每个约 1,100px 高，下方各带 `section.index_viewMore_y9x6T`「查看更多」按钮），
+//      以及底部残留空壳 `section.index_appRecommend_ZlTCA`「应用推荐」（appRecommend 清空后仅剩标题）。
+//      用样式整块隐藏，不动上方各新闻频道与页脚。
 // 处理：
 //   - 从 `var allData = ` 后按括号配对取出 JSON，递归删除数组中广告条目，并清空上述非新闻模块；
 //   - 在 </head> 前注入隐藏样式：广告占位 [c]、底部 APP 导流浮层、非新闻模块的 section 类名；
@@ -159,13 +164,15 @@
       }
     }
 
-    // 5) 注入隐藏样式：广告占位 [c]、底部 APP 导流浮层、非新闻模块容器
+    // 5) 注入隐藏样式：广告占位 [c]、底部 APP 导流浮层、非新闻模块容器、底部推荐区块与查看更多
     var STYLE_ID = "ifeng-remove-ads";
     if (html.indexOf('id="' + STYLE_ID + '"') === -1) {
       var style = '<style id="' + STYLE_ID + '">' +
         '[c]{display:none!important}' +
         '[class*="index_pageBottomBrand"],[class*="index_pageBottomBox"],[class*="index_fixSlide"]{display:none!important}' +
         '[class*="index_novel_"],[class*="index_fm_"],[class*="index_wutong_"],[class*="index_bookrack"]{display:none!important}' +
+        // 首页底部：独家原创 / 财经信源 / 科技精选 三个推荐区块 + 各自「查看更多」+ 残留「应用推荐」空壳
+        'section[class*="index_block_"],section[class*="index_viewMore_"],section[class*="index_appRecommend_"]{display:none!important}' +
         "</style>";
       var headEnd = html.indexOf("</head>");
       if (headEnd !== -1) {
