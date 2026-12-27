@@ -12,11 +12,18 @@
 //   3) 文章页 /a/*：无内嵌广告条目；底部「打开 APP」悬浮条由页面 JS（cont-*.js 的 CallSohunews 组件）
 //      挂载到 #CallAppContainer（.call-sohunews），狐友下载引导遮罩 .hy-guide-layer 由 backflow.js 动态插入，
 //      首页「添加到桌面」引导挂在动态创建的 #addDeskGuide 节点。
+//   4) 文章页长文折叠：「展开剩余 XX%」按钮由 #articleFoldBtn 内的 articleFoldBtn 组件渲染；
+//      服务端把正文拆成 .display-content + .hidden-content.hide（图片 data-src 为加密串，由页面脚本解密懒加载），
+//      点击 #artLookAll 后页面执行 c()：去掉 #articleContent .hide、initLastImgLazyload()、隐藏 .lookall-box；
+//      同一段 <article> 内 .topics-recommend 是话题信息流入口（如「上海出租车司机考证场场爆满」→ /xtopic/...）。
 // 处理：
 //   - 清空首页 boot 数据的广告条目（PlateBlockAdData.*.ads、FocusPicClientData.ads）与 adConfigs 配置；
 //   - 频道页 blockRenderData 中的广告条目：有 backupContent 则替换为兜底正常内容，否则移除；
+//   - 文章页去掉 .hidden-content 的 hide 类直出全文，隐藏折叠按钮并自动触发页面自身的展开逻辑
+//     （复用其图片解密与懒加载），隐藏话题信息流 .topics-recommend；
 //   - 在 </head> 前注入一段隐藏样式（#CallAppContainer / .call-sohunews / .hy-guide-layer /
-//     .f[data-plate-ad-slot] / #addDeskGuide），不删除任何页面 DOM 或脚本，避免影响 Vue 水合与正常功能；
+//     .f[data-plate-ad-slot] / #addDeskGuide / #articleFoldBtn / .lookall-box / .topics-recommend），
+//     不删除任何页面 DOM 或脚本，避免影响 Vue 水合与正常功能；
 //   - 非 HTML、解析失败或无需改动时一律原样放行。
 
 (function () {
@@ -157,13 +164,32 @@
     html = r3.html;
     if (r3.changed) changed = true;
 
-    // 4) 注入隐藏样式：打开 APP 悬浮条 / 狐友引导遮罩 / 未填充的广告占位 / 添加到桌面引导
+    // 4) 文章页长文折叠：服务端先去掉 hidden-content 的 hide 类直出全文（兜底）
+    if (html.indexOf('class="hidden-content hide"') !== -1) {
+      html = html.replace(/class="hidden-content hide"/g, 'class="hidden-content"');
+      changed = true;
+    }
+
+    // 5) 注入隐藏样式：打开 APP 悬浮条 / 狐友引导遮罩 / 未填充的广告占位 / 添加到桌面引导 /
+    //    文章页折叠按钮 / 话题信息流入口
     var STYLE_ID = "sohu-remove-ads";
     if (html.indexOf('id="' + STYLE_ID + '"') === -1) {
-      var style = '<style id="' + STYLE_ID + '">#CallAppContainer,.call-sohunews,.hy-guide-layer,.f[data-plate-ad-slot],#addDeskGuide{display:none!important}</style>';
+      var style = '<style id="' + STYLE_ID + '">#CallAppContainer,.call-sohunews,.hy-guide-layer,.f[data-plate-ad-slot],#addDeskGuide,#articleFoldBtn,.lookall-box,.topics-recommend{display:none!important}</style>';
       var headEnd = html.indexOf("</head>");
       if (headEnd !== -1) {
         html = html.slice(0, headEnd) + style + html.slice(headEnd);
+        changed = true;
+      }
+    }
+
+    // 6) 文章页：自动触发页面自身的展开逻辑（等价点击 #artLookAll），加载隐藏区加密图片并结束折叠；
+    //    展开完成后页面脚本会给 .lookall-box 加 hide 类，据此停止。
+    var AUTO_ID = "sohu-auto-unfold";
+    if (html.indexOf('id="articleFoldBtn"') !== -1 && html.indexOf('id="' + AUTO_ID + '"') === -1) {
+      var autoJs = '<script id="' + AUTO_ID + '">(function(){var n=0,t=setInterval(function(){var b=document.getElementById("artLookAll");if(b){if(b.classList.contains("hide")){clearInterval(t);return;}b.click();}if(++n>50){clearInterval(t);}},100);})();</script>';
+      var bodyEnd = html.lastIndexOf("</body>");
+      if (bodyEnd !== -1) {
+        html = html.slice(0, bodyEnd) + autoJs + html.slice(bodyEnd);
         changed = true;
       }
     }
