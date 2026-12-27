@@ -1,5 +1,5 @@
 #!name = 凤凰网去广告
-#!desc = 去除凤凰网移动端首页（i.ifeng.com）的插屏/悬浮广告、信息流与焦点图广告位、带「广告」角标的电商推广卡片，并隐藏底部「打开凤凰新闻」APP 导流浮层
+#!desc = 去除凤凰网移动端首页（i.ifeng.com）的插屏/悬浮广告、信息流与焦点图广告位、带「广告」角标的电商推广卡片与「翻阅小说」导流卡，并隐藏底部「打开凤凰新闻」APP 导流浮层
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/Ifeng.png
@@ -30,7 +30,7 @@ DOMAIN,dsp.djc888.cn,REJECT
 DOMAIN,cm.fastapi.net,REJECT
 
 [Script]
-# 首页 HTML：移除 allData 中 hasAdIcon=true 的电商推广条目，并注入隐藏样式（广告位占位 [c]、底部 APP 导流浮层）
+# 首页 HTML：移除 allData 中 hasAdIcon=true 的电商推广条目与「翻阅小说」导流卡（articleTag=翻阅小说 / yc.ifeng.com/book），并注入隐藏样式（广告位占位 [c]、底部 APP 导流浮层）
 response if ${enabled} == true && ${url} ~= /^https?:\/\/i\.ifeng\.com\// && ${response.status} == 200 && ${response.header['Content-Type']} ~= /text\/html/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Ifeng/ifeng-page-ads.js") with requires_body=true, timeout=20, tag="凤凰网页面去广告"
 
 [Mitm]
