@@ -1,0 +1,19 @@
+#!name = 京东去广告
+#!desc = 京东 App 去广告：拦截开屏广告配置接口 squnit-api.m.jd.com（启动时下发开屏素材与展示配置），并沿用原「京东去广告」插件对 jddebug 诊断上报的拦截
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/JD/JD.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-27
+#!tag = 去广告,京东
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+# 开屏广告配置接口（京东 16.2.73）：每次冷启动均请求；拦掉后连续多次重启不再出现开屏广告，
+# 开屏大图 m.360buyimg.com/mobilecms/s1125x2436_jfs/* 也随之不再下载（不再扩大拦截范围）
+DOMAIN,squnit-api.m.jd.com,REJECT
+# 继承自原「京东去广告」插件（kelee.one JD_remove_ads.lpx）：拦截京东调试诊断上报（32 位随机十六进制子域，明文 http）
+URL-REGEX,^http://\w{32}\.jddebug\.com/diagnose\?,REJECT
