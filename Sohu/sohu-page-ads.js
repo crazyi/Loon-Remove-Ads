@@ -16,13 +16,18 @@
 //      服务端把正文拆成 .display-content + .hidden-content.hide（图片 data-src 为加密串，由页面脚本解密懒加载），
 //      点击 #artLookAll 后页面执行 c()：去掉 #articleContent .hide、initLastImgLazyload()、隐藏 .lookall-box；
 //      同一段 <article> 内 .topics-recommend 是话题信息流入口（如「上海出租车司机考证场场爆满」→ /xtopic/...）。
+//   5) 文章页底部「推荐阅读」：Vue 组件 ArtFeed 渲染，根节点 <div class="art-rec-news" data-spm="fd-d">，
+//      内含 <header class="rec__head"><h2>推荐阅读</h2></header> 与 feed-list-new 列表；容器 id 小屏为
+//      #artRecNews、大屏为 #recommendReadMedium（cont-*.js 模板 3953203 / 1310327），数据由 odin
+//      /odin/api/a/blockdata 的 normal_recommendRead_* 列表（40 条）驱动、随滚动翻页。
 // 处理：
 //   - 清空首页 boot 数据的广告条目（PlateBlockAdData.*.ads、FocusPicClientData.ads）与 adConfigs 配置；
 //   - 频道页 blockRenderData 中的广告条目：有 backupContent 则替换为兜底正常内容，否则移除；
 //   - 文章页去掉 .hidden-content 的 hide 类直出全文，隐藏折叠按钮并自动触发页面自身的展开逻辑
-//     （复用其图片解密与懒加载），隐藏话题信息流 .topics-recommend；
+//     （复用其图片解密与懒加载），隐藏话题信息流 .topics-recommend 与推荐阅读 .art-rec-news；
 //   - 在 </head> 前注入一段隐藏样式（#CallAppContainer / .call-sohunews / .hy-guide-layer /
-//     .f[data-plate-ad-slot] / #addDeskGuide / #articleFoldBtn / .lookall-box / .topics-recommend），
+//     .f[data-plate-ad-slot] / #addDeskGuide / #articleFoldBtn / .lookall-box / .topics-recommend /
+//     .art-rec-news / #recommendReadMedium / #artRecNews），
 //     不删除任何页面 DOM 或脚本，避免影响 Vue 水合与正常功能；
 //   - 非 HTML、解析失败或无需改动时一律原样放行。
 
@@ -171,10 +176,10 @@
     }
 
     // 5) 注入隐藏样式：打开 APP 悬浮条 / 狐友引导遮罩 / 未填充的广告占位 / 添加到桌面引导 /
-    //    文章页折叠按钮 / 话题信息流入口
+    //    文章页折叠按钮 / 话题信息流入口 / 推荐文章列表与推荐阅读模块
     var STYLE_ID = "sohu-remove-ads";
     if (html.indexOf('id="' + STYLE_ID + '"') === -1) {
-      var style = '<style id="' + STYLE_ID + '">#CallAppContainer,.call-sohunews,.hy-guide-layer,.f[data-plate-ad-slot],#addDeskGuide,#articleFoldBtn,.lookall-box,.topics-recommend{display:none!important}</style>';
+      var style = '<style id="' + STYLE_ID + '">#CallAppContainer,.call-sohunews,.hy-guide-layer,.f[data-plate-ad-slot],#addDeskGuide,#articleFoldBtn,.lookall-box,.topics-recommend,.art-rec-news,#recommendReadMedium,#artRecNews{display:none!important}</style>';
       var headEnd = html.indexOf("</head>");
       if (headEnd !== -1) {
         html = html.slice(0, headEnd) + style + html.slice(headEnd);
