@@ -1,5 +1,5 @@
 // 凤凰网移动端文章页（*.ifeng.com/c/<base62Id>，原创/资讯/娱乐等频道）· 去广告
-// 运行时脚本名（Loon）：ifeng-article-ads.js  版本：v8（20261227）
+// 运行时脚本名（Loon）：ifeng-article-ads.js  版本：v9（20261227）
 //
 // 依据（2026-12-27 实测 https://original.ifeng.com/c/8zAz4m2Yq9T）：
 //   1) 文章页 HTML 内嵌 `var allData = {...}`，含广告位配置字段（adHead/adBody/*Ad/*Ad0..2），
@@ -25,7 +25,8 @@
 //      三个 `section.index_block_vO6iV`——「独家原创」（y≈9204）、「财经信源」（y≈9859）、
 //      「科技精选」（y≈10467），以及更下方 `<setion aria-label="热点新闻" class="index_hot_box_OH3P-">`
 //      （y≈11171，原由 allData.hotNews + fiction 渲染）。按用户要求从「独家原创」起整块隐藏，
-//      保留其上的正文与「热门评论」。
+//      保留其上的正文与「热门评论」。只隐藏三个 section 即可让其无类外层容器自然塌缩，
+//      不使用 `:has()`，避免老 WebKit 因不识别该伪类而丢弃整条 CSS。
 // 处理：
 //   - 清空 allData 中的广告配置字符串字段；过滤 hotNews 黑名单条目与 fiction 小说导流；
 //   - 在 </head> 前注入样式：隐藏上述「打开 app」按钮/导流条/图片浮层/分享区/滚动热词条/评论区下方推荐信息流、自动展开全文；
@@ -129,8 +130,8 @@
         'div[class*="index_share_box_"],li[data-app="sinaWeibo"],li[data-app="QZone"]{display:none!important}' +
         // 滚动热词条（工信部 / 2028蓝营…）与评论区下方「热点新闻」区
         '[class*="index_hot_box_"],[class*="index_hot_spots_"]{display:none!important}' +
-        // 热门评论下方推荐信息流：「独家原创」「财经信源」「科技精选」及其外层容器
-        'section[class*="index_block_"],div:has(>section[class*="index_block_"]){display:none!important}' +
+        // 热门评论下方推荐信息流：「独家原创」「财经信源」「科技精选」
+        'section[class*="index_block_"]{display:none!important}' +
         // 图片点击后的「打开凤凰新闻」浮层与广告位占位
         '.callUpBox,.callUpBoxTitle,[c]{display:none!important}' +
         '</style>';
