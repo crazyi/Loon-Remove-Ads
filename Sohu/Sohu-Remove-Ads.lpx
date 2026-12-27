@@ -1,0 +1,31 @@
+#!name = 手机搜狐网去广告
+#!desc = 去除手机搜狐网（m.sohu.com）首页/频道/文章页信息流图文广告与焦点图广告（搜狐自有 SOHUZH 与百度联盟），并隐藏文章页底部「打开 APP」悬浮条、狐友下载引导遮罩与添加到桌面引导
+#!author = crazyi
+#!homepage = https://github.com/crazyi/Loon-Remove-Ads
+#!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Sohu/Sohu.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-27
+#!tag = 去广告,搜狐
+
+[Argument]
+enabled = switch,true,type=boolean,tag=启用
+
+[Rule]
+DOMAIN-SUFFIX,u.box.sohu.com,REJECT
+DOMAIN-SUFFIX,d.box.sohu.com,REJECT
+DOMAIN-SUFFIX,i.go.sohu.com,REJECT
+DOMAIN-SUFFIX,s.go.sohu.com,REJECT
+DOMAIN-SUFFIX,reke.at.sohu.com,REJECT
+DOMAIN-SUFFIX,ads.vidoomy.com,REJECT
+
+[Script]
+# 1) 页面文档（首页 /limit/、频道页 /z、文章页 /a/* 等）：清空内嵌广告数据（WapHomeClientBootDataJSON、WapHomeRenderDataJSON、window.blockRenderData），
+#    并在 </head> 前注入隐藏样式（#CallAppContainer / .call-sohunews / .hy-guide-layer / .f[data-plate-ad-slot] / #addDeskGuide）
+response if ${enabled} == true && ${url} ~= /^https?:\/\/m\.sohu\.com\// && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Sohu/sohu-page-ads.js") with requires_body=true, timeout=20, tag="搜狐页面去广告"
+# 2) odin 内容接口（/odin/api/blockdata 与 /odin/api/a/blockdata）：data.<key>.list[] 里的广告条目（resourceData.adType）
+#    替换为 backups[下标] 的兜底正常内容，没有兜底则移除
+response if ${enabled} == true && ${url} ~= /^https:\/\/odin\.sohu\.com\/odin\/api\/(?:a\/)?blockdata(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Sohu/sohu-odin-ads.js") with requires_body=true, timeout=20, tag="搜狐内容接口去广告"
+
+[Mitm]
+hostname = m.sohu.com, odin.sohu.com

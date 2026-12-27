@@ -1,0 +1,176 @@
+// 手机搜狐网（m.sohu.com）· 页面内嵌广告数据清理与 APP 引导浮层隐藏
+// 运行时脚本名（Loon）：sohu-page-ads.js
+//
+// 依据（2026-12-27 实测，抓包 capture 315，请求 id 255347 / 255435 / 255544）：
+//   1) 首页 /limit/：<script id="WapHomeClientBootDataJSON" type="application/json"> 内嵌
+//      PlateBlockAdData.<PlateBlock*>.ads[]（每项 { index, data: { resourceData: { adType, adData } } }）
+//      与 FocusPicClientData.ads[]（焦点图广告），客户端 JS 据此把广告注入 [data-plate-ad-slot] 占位；
+//      <script id="WapHomeRenderDataJSON"> 内各 CommonAd* / TopBar 组件的 param.adConfigs[] 是广告位配置。
+//   2) 频道页（如 /z）：<script>window.blockRenderData = {...}</script> 内嵌
+//      tpl-image-slider-wap.param.data.data[3] 为焦点图广告（resourceData.adType="SOHUZH"，
+//      并已带 backupContent 兜底正常条目）；CommonAd-* 组件 param.data1/data2 为广告请求参数（响应由 odin 脚本清理）。
+//   3) 文章页 /a/*：无内嵌广告条目；底部「打开 APP」悬浮条由页面 JS（cont-*.js 的 CallSohunews 组件）
+//      挂载到 #CallAppContainer（.call-sohunews），狐友下载引导遮罩 .hy-guide-layer 由 backflow.js 动态插入，
+//      首页「添加到桌面」引导挂在动态创建的 #addDeskGuide 节点。
+// 处理：
+//   - 清空首页 boot 数据的广告条目（PlateBlockAdData.*.ads、FocusPicClientData.ads）与 adConfigs 配置；
+//   - 频道页 blockRenderData 中的广告条目：有 backupContent 则替换为兜底正常内容，否则移除；
+//   - 在 </head> 前注入一段隐藏样式（#CallAppContainer / .call-sohunews / .hy-guide-layer /
+//     .f[data-plate-ad-slot] / #addDeskGuide），不删除任何页面 DOM 或脚本，避免影响 Vue 水合与正常功能；
+//   - 非 HTML、解析失败或无需改动时一律原样放行。
+
+(function () {
+  try {
+    var html = $response.body;
+    if (typeof html !== "string" || html.length < 16) { $done({}); return; }
+    if (html.indexOf("<") === -1) { $done({}); return; }
+
+    var changed = false;
+
+    function isAdItem(it) {
+      if (!it || typeof it !== "object" || Array.isArray(it)) return false;
+      var rd = it.resourceData;
+      if (rd && typeof rd === "object" && typeof rd.adType === "string" && rd.adType.length > 0) return true;
+      return it.source === "pharaoh";
+    }
+
+    // 递归处理配置对象：清空 adConfigs；数组里的广告条目优先用 backupContent 兜底替换，否则移除
+    function cleanConfig(obj) {
+      var n = 0;
+      function visit(node) {
+        if (Array.isArray(node)) {
+          for (var i = node.length - 1; i >= 0; i--) {
+            var it = node[i];
+            if (isAdItem(it)) {
+              var bk = it.backupContent;
+              if (bk && typeof bk === "object" && !Array.isArray(bk) && !isAdItem(bk)) node[i] = bk;
+              else node.splice(i, 1);
+              n++;
+            } else {
+              visit(it);
+            }
+          }
+          return;
+        }
+        if (!node || typeof node !== "object") return;
+        var keys = Object.keys(node);
+        for (var j = 0; j < keys.length; j++) {
+          var k = keys[j];
+          var v = node[k];
+          if (k === "adConfigs" && Array.isArray(v) && v.length > 0) { node[k] = []; n++; continue; }
+          visit(v);
+        }
+      }
+      visit(obj);
+      return n;
+    }
+
+    function safeJsonText(obj) {
+      return JSON.stringify(obj).replace(/<\//g, "<\\/");
+    }
+
+    function replaceJsonScript(src, id, mutate) {
+      var re = new RegExp('(<script\\b[^>]*\\bid\\s*=\\s*["\']' + id + '["\'][^>]*>)([\\s\\S]*?)(<\\/script>)', "i");
+      var m = re.exec(src);
+      if (!m) return { html: src, changed: false };
+      var obj;
+      try { obj = JSON.parse(m[2]); } catch (e) { return { html: src, changed: false }; }
+      if (!obj || typeof obj !== "object") return { html: src, changed: false };
+      var n = 0;
+      try { n = mutate(obj); } catch (e) { return { html: src, changed: false }; }
+      if (!n) return { html: src, changed: false };
+      var out = src.slice(0, m.index) + m[1] + safeJsonText(obj) + m[3] + src.slice(m.index + m[0].length);
+      return { html: out, changed: true };
+    }
+
+    function findJsonEnd(src, start) {
+      var depth = 0, inStr = false, esc = false;
+      for (var i = start; i < src.length; i++) {
+        var c = src.charAt(i);
+        if (inStr) {
+          if (esc) esc = false;
+          else if (c === "\\") esc = true;
+          else if (c === '"') inStr = false;
+          continue;
+        }
+        if (c === '"') inStr = true;
+        else if (c === "{" || c === "[") depth++;
+        else if (c === "}" || c === "]") { depth--; if (depth === 0) return i + 1; }
+      }
+      return -1;
+    }
+
+    function replaceBlockRender(src, mutate) {
+      var marker = "window.blockRenderData";
+      var idx = src.indexOf(marker);
+      if (idx === -1) return { html: src, changed: false };
+      var eq = src.indexOf("=", idx + marker.length);
+      if (eq === -1) return { html: src, changed: false };
+      var start = -1;
+      for (var i = eq + 1; i < src.length; i++) {
+        var c = src.charAt(i);
+        if (c === "{" || c === "[") { start = i; break; }
+        if (c !== " " && c !== "\t" && c !== "\r" && c !== "\n") return { html: src, changed: false };
+      }
+      if (start === -1) return { html: src, changed: false };
+      var end = findJsonEnd(src, start);
+      if (end === -1) return { html: src, changed: false };
+      var obj;
+      try { obj = JSON.parse(src.slice(start, end)); } catch (e) { return { html: src, changed: false }; }
+      var n = 0;
+      try { n = mutate(obj); } catch (e) { return { html: src, changed: false }; }
+      if (!n) return { html: src, changed: false };
+      var out = src.slice(0, start) + safeJsonText(obj) + src.slice(end);
+      return { html: out, changed: true };
+    }
+
+    // 1) 首页 boot 数据：清空 PlateBlockAdData.*.ads 与 FocusPicClientData.ads
+    var r1 = replaceJsonScript(html, "WapHomeClientBootDataJSON", function (obj) {
+      var n = 0;
+      var blockAd = obj.PlateBlockAdData;
+      if (blockAd && typeof blockAd === "object") {
+        Object.keys(blockAd).forEach(function (k) {
+          var plate = blockAd[k];
+          if (plate && typeof plate === "object" && Array.isArray(plate.ads) && plate.ads.length > 0) {
+            plate.ads = [];
+            n++;
+          }
+        });
+      }
+      var focus = obj.FocusPicClientData;
+      if (focus && typeof focus === "object" && Array.isArray(focus.ads) && focus.ads.length > 0) {
+        focus.ads = [];
+        n++;
+      }
+      return n;
+    });
+    html = r1.html;
+    if (r1.changed) changed = true;
+
+    // 2) 首页渲染配置：清空各广告组件的 adConfigs，清理可能内嵌的广告条目
+    var r2 = replaceJsonScript(html, "WapHomeRenderDataJSON", cleanConfig);
+    html = r2.html;
+    if (r2.changed) changed = true;
+
+    // 3) 频道页 blockRenderData：清理焦点图广告与广告位配置
+    var r3 = replaceBlockRender(html, cleanConfig);
+    html = r3.html;
+    if (r3.changed) changed = true;
+
+    // 4) 注入隐藏样式：打开 APP 悬浮条 / 狐友引导遮罩 / 未填充的广告占位 / 添加到桌面引导
+    var STYLE_ID = "sohu-remove-ads";
+    if (html.indexOf('id="' + STYLE_ID + '"') === -1) {
+      var style = '<style id="' + STYLE_ID + '">#CallAppContainer,.call-sohunews,.hy-guide-layer,.f[data-plate-ad-slot],#addDeskGuide{display:none!important}</style>';
+      var headEnd = html.indexOf("</head>");
+      if (headEnd !== -1) {
+        html = html.slice(0, headEnd) + style + html.slice(headEnd);
+        changed = true;
+      }
+    }
+
+    if (!changed) { $done({}); return; }
+    $done({ body: html });
+  } catch (err) {
+    $done({});
+  }
+})();
