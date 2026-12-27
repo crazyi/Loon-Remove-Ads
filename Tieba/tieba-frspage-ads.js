@@ -9,14 +9,15 @@
 //       ├ field 2 重复 = 帖子/卡片条目；广告卡体积约 95KB，含
 //       │                field 33 / field 30 广告 JSON（"ad_source_type"、"精选热推"）
 //       └ field 126 = 副卡片容器（LEN），内含 field 2 重复条目：
-//                      普通卡片、话题卡（dailyTopicCard）、
-//                      「核心吧友专属」评分卡（card_type=bawuScoreCard，
+//                      普通卡片、话题卡（card_type=daily_topic_card，
+//                      含 topic_id / 「曼联年度观赛记忆」/「去聊聊」）、
+//                      「核心吧友专属」评分卡（card_type=bawu_feedback_card，
 //                      含 "核心吧友专属" / "请您为本吧氛围体验进行打分" / feed_feedback_icon_list）、
 //                      「本吧的人都在逛的热门吧」推荐卡（card_type=sideway_vertical，
 //                      含 sideway_list / recomFids，字段 1 为该 card_type 字符串）
 //   处理：
 //     1) 删除主体中带广告标记的 field 2 条目；
-//     2) 删除 field 126 容器内带 bawuScoreCard / 核心吧友专属 / sideway_vertical 标记的 field 2 条目；
+//     2) 删除 field 126 容器内带 bawuScoreCard / 核心吧友专属 / sideway_vertical / daily_topic_card 标记的 field 2 条目；
 //   仅删除命中的条目并重算各级长度，其余字段字节原样保留。
 //
 // 注意：真机 Loon http-response(body) 脚本里 $response.body 是 Uint8Array，
@@ -30,6 +31,7 @@
     cardMarkers.push(new TextEncoder().encode("bawuScoreCard"));
     cardMarkers.push(new TextEncoder().encode("核心吧友专属"));
     cardMarkers.push(new TextEncoder().encode("sideway_vertical"));
+    cardMarkers.push(new TextEncoder().encode("daily_topic_card"));
   } catch (e) {}
 
   try {

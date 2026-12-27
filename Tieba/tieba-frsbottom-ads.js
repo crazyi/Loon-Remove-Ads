@@ -13,6 +13,7 @@
 //       ├ small_card[]                     → 度小满「240天SVIP限时领」跳转 xindai.duxiaoman.com
 //       └ area_data[]（aiapps-card）        → 「吧友许愿树」小应用卡
 //     frs_bottom.frs_activity.activity_list → 吧友许愿树（底部活动）
+//     activityhead.head_imgs[]              → 吧首页顶部「活动浮层」头图（1260×707 活动banner）
 //   处理：删除上述广告/推广模块，保留群聊、吧资料、配色等正常数据；异常一律原样放行。
 
 (function () {
@@ -82,6 +83,13 @@
         act.activity_list = [];
         changed = true;
       }
+    }
+
+    // 4) 顶部活动浮层头图：activityhead
+    if (data.activityhead && typeof data.activityhead === "object" &&
+        Array.isArray(data.activityhead.head_imgs) && data.activityhead.head_imgs.length > 0) {
+      delete data.activityhead;
+      changed = true;
     }
 
     if (!changed) { $done({}); return; }
