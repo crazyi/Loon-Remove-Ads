@@ -18,6 +18,7 @@ DOMAIN-SUFFIX,i.go.sohu.com,REJECT
 DOMAIN-SUFFIX,s.go.sohu.com,REJECT
 DOMAIN-SUFFIX,reke.at.sohu.com,REJECT
 DOMAIN-SUFFIX,ads.vidoomy.com,REJECT
+DOMAIN,adv-sv-show.focus.cn,REJECT
 
 [Script]
 # 1) 页面文档（首页 /limit/、频道页 /z、文章页 /a/* 等）：清空内嵌广告数据（WapHomeClientBootDataJSON、WapHomeRenderDataJSON、window.blockRenderData），
