@@ -1,11 +1,11 @@
 #!name = Mav去广告
-#!desc = 去除 missav.ws 首页与播放页的直播悬浮窗、smartpop 弹窗、300x250 视频广告、右下角悬浮广告及追踪像素（抓包 309 实测）
+#!desc = 去除 missav.ws 首页与播放页的直播悬浮窗、smartpop 弹窗、300x250 视频广告、右下角悬浮广告、追踪像素，以及详情页/页眉/页脚内联的推广链接（抓包 309 + 320 实测）
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Mav/Mav.png
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(978)
-#!date = 2026-12-26
+#!date = 2026-12-28
 #!tag = 去广告,Mav
 
 [Argument]
@@ -55,3 +55,23 @@ DOMAIN-SUFFIX,trackwilltrk.com,REJECT
 # ===== 5. 弹窗跳转落地页 =====
 # 190465 GET https://missav.ws/pop 返回混淆脚本 window.location.href='https://1919723.com/diffusedpassionquaking/?...'
 DOMAIN,1919723.com,REJECT
+
+[Rewrite]
+# ===== 6. v2 新增：详情页/播放页 HTML 内联的推广链接（截图中的绿色链接块）=====
+# 证据（抓包 309，播放页 id=190355，响应体 209,239 字节）：
+#   详情 tab 内 <ul class="mb-4 list-none text-nord14 grid grid-cols-2 gap-2"> 内含 7 个推广 <li>：
+#   官方 AV 电报群(bit.ly/3REjQjl)、无广告免费漫画(mycomic.com)、亚洲最火爆综合娱乐城(bit.ly/4BhrYMX)、
+#   AI豆包(bit.ly/4u3TWZX)、红果成人版(bit.ly/4ucRBfy)、春药商城(bit.ly/4kWmORx)、色色主播(zh.myavlive.com)
+#   该 <ul> 样式 class 在首页 190110 中 0 次命中，属详情页/播放页专属结构。
+# 页眉下拉菜单与页脚「也可看看」列表含同类推广：官方 AV 电报群 / 无广告免费漫画 / 色色主播 /
+#   JerkDolls、ThePornDude（rel="sponsored"）；须保留站点自有链接 AV 影评 / 123Av / Njav / Supjav。
+# 预览验证（loon_capture_preview，id=190355 与 190110）：
+#   详情页 红果/春药/豆包/亚洲最火爆/色情主播/电报群/免费漫画/色色主播 → 全部 0；
+#   首页 电报群/免费漫画/sponsored/JerkDolls/ThePornDude → 全部 0；AV 影评/123Av/Njav/Supjav 各保留 1；
+#   详情页 发行日期/番号/磁力下载 等正文内容均保留。
+# 写法说明：response.body.replace 的正则默认全局替换，Loon 不接受 g flag（实测 invalid-regex-flag）。
+response if ${enabled} == true && ${url} ~= /^https:\/\/missav\.ws\// && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^text\/html/i then response.body.replace(/<ul class="mb-4 list-none text-nord14 grid grid-cols-2 gap-2">[\s\S]*?<\/ul>/, "") | response.body.replace(/<a[^>]*rel="sponsored[^"]*"[\s\S]*?<\/a>/, "") | response.body.replace(/<a[^>]*href="https?:\/\/(bit\.ly\/[^"]*|mycomic\.com|zh\.myavlive\.com[^"]*)"[\s\S]*?<\/a>/, "") | response.body.replace(/<a[^>]*href='https?:\/\/(bit\.ly\/[^']*|mycomic\.com|zh\.myavlive\.com[^']*)'[\s\S]*?<\/a>/, "") | response.body.replace(/<iframe[^>]*src="https:\/\/(creative\.myavlive\.com|jp\.medialhot\.shop|go\.mayzaent\.com)[^"]*"[^>]*>/, "") | response.body.replace(/<iframe[^>]*src='https:\/\/(creative\.myavlive\.com|jp\.medialhot\.shop|go\.mayzaent\.com)[^']*'[^>]*>/, "")
+
+[Mitm]
+hostname = missav.ws
+hostname = *.missav.ws
