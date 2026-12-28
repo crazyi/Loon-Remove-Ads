@@ -1,5 +1,5 @@
 #!name = Mav去广告
-#!desc = 去除 missav.ws 首页与播放页的直播悬浮窗、smartpop 弹窗、300x250 视频广告、右下角悬浮广告、追踪像素，以及详情页/页眉/页脚内联的推广链接（抓包 309 + 320 实测）
+#!desc = 去除 MAV 首页与播放页的直播悬浮窗、smartpop 弹窗、300x250 视频广告、右下角悬浮广告、追踪像素，以及详情页/页眉/页脚内联的推广链接（抓包 309 + 320 实测）
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Mav/Mav.png
