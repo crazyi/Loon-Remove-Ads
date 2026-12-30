@@ -27,7 +27,7 @@ response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f
 # 5) 全局配置 sync：清空 floating_icon 悬浮挂件位（帖子页右侧「50元 现金红包」等悬浮广告）
 response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/sync(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-sync-ads.js") with requires_body=true, timeout=20, tag="贴吧悬浮挂件去广告"
 # 6) 左侧抽屉（sidebar/home）：删除运营投放位 yunying_tools_list，并按标题过滤 show_tools_list / all_tools_list 中的小卖部步行街、度小满钱包、贴贝商城、装扮中心、短故事、书架（保留我的关注/我的贴子/我的收藏/浏览历史/语音频道/创建吧/隐私设置/印记中心）
-response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/sidebar\/home(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-sidebar-tools.js") with requires_body=true, timeout=20, tag="贴吧抽屉工具去广告"
+response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/sidebar\/home(\?|$)/i then script("https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/tieba-sidebar-tools-v2.js") with requires_body=true, timeout=20, tag="贴吧抽屉工具去广告"
 
 [Mitm]
 hostname = tiebac.baidu.com
