@@ -1,30 +1,35 @@
 // 百度贴吧 · 吧内帖子列表（frs/page?cmd=301001）去广告与去卡片
-// 运行时脚本名（Loon）：tieba-frspage-ads.js
+// 运行时脚本名（Loon）：tieba-frspage-ads-v2.js
 //
-// 依据（2026-12-27 实测，贴吧 23.0.1.0，请求 id 230853 / 240127）：
+// 依据（2026-12-27 / 2026-12-31 实测，贴吧 23.0.1.0，请求 id 230853 / 240127 / 66371 / 66372 / 66408）：
 //   POST https://tiebac.baidu.com/c/f/frs/page?cmd=301001&format=protobuf
 //   响应为 protobuf（Content-Type: application/octet-stream，X_bd_data_type: msgpack,nginx）
 //     顶层 field 1 = 6B 元数据
 //     顶层 field 2 = 主体（LEN）
 //       ├ field 2 重复 = 帖子/卡片条目；广告卡体积约 95KB，含
 //       │                field 33 / field 30 广告 JSON（"ad_source_type"、"精选热推"）
+//       ├ field 99 = 吧内营业弹窗（businessPopup）：标题「三分钟上手，全民掼蛋赢豪礼！」、
+//       │            图片、跳转 qianhu.wejianzhan.com、businessPopup URL（2026-12-31 抓包）
+//       ├ field 100 = 「240天SVIP限时领」度小满推广（link 指向 xindai.duxiaoman.com）
 //       └ field 126 = 副卡片容器（LEN），内含 field 2 重复条目：
 //                      普通卡片、话题卡（card_type=daily_topic_card，
 //                      含 topic_id / 「曼联年度观赛记忆」/「去聊聊」）、
 //                      「核心吧友专属」评分卡（card_type=bawu_feedback_card，
-//                      含 "核心吧友专属" / "请您为本吧氛围体验进行打分" / feed_feedback_icon_list）、
+//                      含 "核心吧友专属" / 「请您为本吧氛围体验进行打分」 / feed_feedback_icon_list）、
 //                      「本吧的人都在逛的热门吧」推荐卡（card_type=sideway_vertical，
 //                      含 sideway_list / recomFids，字段 1 为该 card_type 字符串）
 //   处理：
 //     1) 删除主体中带广告标记的 field 2 条目；
-//     2) 删除 field 126 容器内带 bawuScoreCard / 核心吧友专属 / sideway_vertical / daily_topic_card 标记的 field 2 条目；
+//     2) 删除主体中 field 99（含 businessPopup 标记的营业弹窗）与
+//        field 100（含 duxiaoman 标记的度小满推广）；
+//     3) 删除 field 126 容器内带 bawuScoreCard / 核心吧友专属 / sideway_vertical / daily_topic_card 标记的 field 2 条目；
 //   仅删除命中的条目并重算各级长度，其余字段字节原样保留。
 //
 // 注意：真机 Loon http-response(body) 脚本里 $response.body 是 Uint8Array，
 //       全程做字节级 protobuf 读写，并以 Uint8Array 返回；解析异常一律原样放行。
 
 (function () {
-  var adMarkers = [], cardMarkers = [];
+  var adMarkers = [], cardMarkers = [], popupMarkers = [], duxiaomanMarkers = [];
   try {
     adMarkers.push(new TextEncoder().encode("ad_source_type"));
     adMarkers.push(new TextEncoder().encode("精选热推"));
@@ -32,6 +37,8 @@
     cardMarkers.push(new TextEncoder().encode("核心吧友专属"));
     cardMarkers.push(new TextEncoder().encode("sideway_vertical"));
     cardMarkers.push(new TextEncoder().encode("daily_topic_card"));
+    popupMarkers.push(new TextEncoder().encode("businessPopup"));
+    duxiaomanMarkers.push(new TextEncoder().encode("duxiaoman"));
   } catch (e) {}
 
   try {
@@ -155,6 +162,14 @@
       for (var k = 0; k < kids.length; k++) {
         var kid = kids[k];
         if (kid.f === 2 && kid.w === 2 && hasAny(body, kid.vs, kid.ve, adMarkers)) {
+          mainChanged = true;
+          continue;
+        }
+        if (kid.f === 99 && kid.w === 2 && hasAny(body, kid.vs, kid.ve, popupMarkers)) {
+          mainChanged = true;
+          continue;
+        }
+        if (kid.f === 100 && kid.w === 2 && hasAny(body, kid.vs, kid.ve, duxiaomanMarkers)) {
           mainChanged = true;
           continue;
         }
