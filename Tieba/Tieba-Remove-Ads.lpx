@@ -1,5 +1,5 @@
 #!name = 百度贴吧信息流去广告
-#!desc = 去除贴吧吧内帖子列表（frs/threadlist、frs/page）与首页推荐流（excellent/personalized、ad/getFeedAd）里的信息流广告、「核心吧友专属」评分卡、「本吧的人都在逛的热门吧」推荐卡与话题卡，吧内首页顶部的小卖部、更多板块、许愿树、度小满广告与活动浮层，帖子页右侧悬浮的「现金红包」等悬浮挂件，以及左侧抽屉的「成为贴吧会员」横幅、连续签到奖励与限时活动任务
+#!desc = 去除贴吧吧内帖子列表（frs/threadlist、frs/page）与首页推荐流（excellent/personalized、ad/getFeedAd）里的信息流广告、「核心吧友专属」评分卡、「本吧的人都在逛的热门吧」推荐卡与话题卡，吧内首页顶部的小卖部、更多板块、许愿树、度小满广告与活动浮层，帖子页右侧悬浮的「现金红包」等悬浮挂件，以及左侧抽屉的「成为贴吧会员」横幅、连续签到奖励、限时活动任务、「小应用」与「游戏中心」
 #!author = crazyi
 #!homepage = https://github.com/crazyi/Loon-Remove-Ads
 #!icon = https://raw.githubusercontent.com/crazyi/Loon-Remove-Ads/main/Tieba/Tieba.png
@@ -12,8 +12,8 @@
 enabled = switch,true,type=boolean,tag=启用
 
 [Rewrite]
-# 左侧抽屉（sidebar/home）：清空会员开通横幅 vip_banner，以及连续签到奖励与限时活动任务 task_list；保留 like_forum_list 等正常内容
-response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/sidebar\/home(\?|$)/ then response.json.delete("vip_banner") | response.json.delete("task_list")
+# 左侧抽屉（sidebar/home）：删除会员开通横幅 vip_banner、签到奖励与限时任务 task_list、小应用 aiapps、游戏中心 game_center；保留 like_forum_list 与 tools 等正常内容
+response if ${enabled} == true && ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/sidebar\/home(\?|$)/ then response.json.delete("vip_banner") | response.json.delete("task_list") | response.json.delete("aiapps") | response.json.delete("game_center")
 
 [Script]
 # 1) 吧内帖子列表（旧接口）：剥离响应 protobuf 主体中的纯广告块 field 3
